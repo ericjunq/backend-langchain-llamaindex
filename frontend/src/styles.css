@@ -1,0 +1,39 @@
+/* Fonte local (LGPD: nada de Google Fonts recebendo o IP de quem usa o sistema). */
+@import '@fontsource-variable/inter';
+@import 'tailwindcss';
+
+/* Tokens do design. Trocar a identidade visual = mudar estes valores. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-marca-50: oklch(0.97 0.02 265);
+  --color-marca-100: oklch(0.93 0.04 265);
+  --color-marca-200: oklch(0.87 0.07 265);
+  --color-marca-500: oklch(0.58 0.19 265);
+  --color-marca-600: oklch(0.51 0.21 265);
+  --color-marca-700: oklch(0.45 0.2 265);
+  --color-marca-900: oklch(0.3 0.12 265);
+
+  --color-fundo: oklch(0.985 0.003 265);
+  --color-superficie: oklch(1 0 0);
+  --color-borda: oklch(0.92 0.006 265);
+  --color-texto: oklch(0.23 0.02 265);
+  --color-texto-suave: oklch(0.5 0.02 265);
+
+  --color-sucesso: oklch(0.6 0.15 155);
+  --color-alerta: oklch(0.75 0.16 75);
+  --color-perigo: oklch(0.58 0.22 25);
+
+  --radius-cartao: 0.875rem;
+}
+
+@layer base {
+  html {
+    @apply bg-fundo text-texto antialiased;
+  }
+
+  /* Foco sempre visível (acessibilidade: navegação por teclado). */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-marca-500;
+  }
+}
