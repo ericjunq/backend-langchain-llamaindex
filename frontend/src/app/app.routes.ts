@@ -1,6 +1,16 @@
-import { Routes } from '@angular/router';
-import { exigeEmpresa, exigeLogin, semEmpresa, soVisitante } from './core/guardas';
+import { Route, Routes } from '@angular/router';
+import { exigeCargo, exigeEmpresa, exigeLogin, semEmpresa, soVisitante } from './core/guardas';
 import { Shell } from './layout/shell';
+import { MENU } from './layout/navegacao';
+
+/** Rotas do menu ainda sem tela: mostram "em construção" (respeitando o cargo). */
+const emConstrucao: Route[] = MENU.filter((item) => item.rota !== '/painel').map((item) => ({
+  path: item.rota.slice(1),
+  title: item.rotulo,
+  data: { titulo: item.rotulo },
+  canActivate: item.cargos ? [exigeCargo(...item.cargos)] : [],
+  loadComponent: () => import('./paginas/em-construcao').then((m) => m.EmConstrucao),
+}));
 
 // Cada página é carregada só quando acessada (lazy loading): o pacote inicial fica pequeno.
 export const routes: Routes = [
@@ -23,6 +33,7 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'painel' },
       { path: 'painel', title: 'Painel', loadComponent: () => import('./paginas/painel/painel').then((m) => m.Painel) },
+      ...emConstrucao,
     ],
   },
   {
