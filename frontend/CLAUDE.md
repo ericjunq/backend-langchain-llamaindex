@@ -29,6 +29,6 @@ Angular 21 (standalone, signals, zoneless, OnPush), Tailwind CSS 4 (design próp
 ## Regras de trabalho
 
 - Escrever em português (código de domínio, textos da interface e commits).
-- **Plano antes de cada alteração**; **um commit por alteração** (`tipo: descrição`), com testes passando (`npm test`).
+- **Plano antes de cada alteração**; **um commit por alteração** (`tipo: descrição`), com testes passando (`npm test`). **Sem** a linha `Co-Authored-By` do Claude (nem outra atribuição ao Claude) em commits e PRs.
 - Valores projetados em dinheiro aparecem como **estimativa** ("gasto estimado").
 - Acessibilidade: WCAG AA (contraste, foco visível, rótulos, navegação por teclado).
