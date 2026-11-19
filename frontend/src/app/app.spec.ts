@@ -1,23 +1,33 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Title } from '@angular/platform-browser';
+import { TitleStrategy } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
+import { TituloDaPagina } from './titulo';
 
-describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+describe('App (rotas)', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
       imports: [App],
-    }).compileComponents();
+      providers: [provideRouter(routes), { provide: TitleStrategy, useClass: TituloDaPagina }],
+    });
   });
 
-  it('should create the app', () => {
+  it('abre o painel na raiz e põe o nome do sistema no título da aba', async () => {
     const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/');
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, frontend-angular');
+    const html = fixture.nativeElement as HTMLElement;
+    expect(TestBed.inject(Router).url).toBe('/painel');
+    expect(html.querySelector('h1')?.textContent).toContain('Painel');
+    expect(TestBed.inject(Title).getTitle()).toBe('Painel · Gestão Comercial');
+  });
+
+  it('mostra a página 404 para endereços desconhecidos', async () => {
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/nao-existe');
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Página não encontrada');
   });
 });
