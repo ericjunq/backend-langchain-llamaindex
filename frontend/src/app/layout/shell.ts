@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { CircleUser, Menu, Store, X } from 'lucide';
+import { CircleUser, LogOut, Menu, Store, X } from 'lucide';
 import { Icone } from '../compartilhado/icone';
-import { Cargo, menuDoCargo } from './navegacao';
+import { Sessao } from '../core/sessao';
+import { menuDoCargo } from './navegacao';
 
 @Component({
   selector: 'app-shell',
@@ -58,9 +59,18 @@ import { Cargo, menuDoCargo } from './navegacao';
                 (click)="menuAberto.set(true)">
           <app-icone [icone]="iconeMenu" />
         </button>
-        <div class="ml-auto flex items-center gap-2 text-sm text-texto-suave">
-          <app-icone [icone]="iconeUsuario" />
-          <span>Minha conta</span>
+        <div class="ml-auto flex items-center gap-3">
+          <div class="flex items-center gap-2 text-sm">
+            <app-icone [icone]="iconeUsuario" class="text-texto-suave" />
+            <span class="font-medium">{{ sessao.usuario()?.nome }}</span>
+            @if (sessao.cargo(); as cargo) {
+              <span class="rounded-full bg-marca-50 px-2 py-0.5 text-xs font-medium text-marca-700">{{ rotuloCargo[cargo] }}</span>
+            }
+          </div>
+          <button type="button" class="rounded-md p-2 text-texto-suave hover:bg-fundo hover:text-texto"
+                  aria-label="Sair" title="Sair" (click)="sessao.sair()">
+            <app-icone [icone]="iconeSair" />
+          </button>
         </div>
       </header>
 
@@ -75,13 +85,14 @@ export class Shell {
   protected readonly iconeMenu = Menu;
   protected readonly iconeFechar = X;
   protected readonly iconeUsuario = CircleUser;
+  protected readonly iconeSair = LogOut;
+  protected readonly rotuloCargo = { dono: 'Dono', admin: 'Admin', funcionario: 'Funcionário' } as const;
+  protected readonly sessao = inject(Sessao);
 
   /** Menu lateral no celular (no desktop ele fica sempre visível). */
   protected readonly menuAberto = signal(false);
 
-  // Até a autenticação (próxima etapa), mostra o menu completo do dono.
-  private readonly cargo = signal<Cargo | null>('dono');
-  protected readonly itens = computed(() => menuDoCargo(this.cargo()));
+  protected readonly itens = computed(() => menuDoCargo(this.sessao.cargo()));
 
   constructor() {
     const sub = inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd))

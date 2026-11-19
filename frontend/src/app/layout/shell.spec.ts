@@ -2,10 +2,32 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Shell } from './shell';
 import { MENU, menuDoCargo } from './navegacao';
+import { Sessao } from '../core/sessao';
+import { provedoresHttp, usuarioDeTeste } from '../../testes/apoio';
 
 describe('Shell', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [Shell], providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ imports: [Shell], providers: [...provedoresHttp, provideRouter([])] });
+    TestBed.inject(Sessao).usuario.set(usuarioDeTeste()); // dono: vê o menu completo
+  });
+
+  it('mostra o nome e o cargo de quem está logado, e o botão Sair', async () => {
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+    const header = (fixture.nativeElement as HTMLElement).querySelector('header')!;
+    expect(header.textContent).toContain('Ana');
+    expect(header.textContent).toContain('Dono');
+    expect(header.querySelector('button[aria-label="Sair"]')).toBeTruthy();
+  });
+
+  it('funcionário não vê itens de gestão no menu', async () => {
+    TestBed.inject(Sessao).usuario.set(usuarioDeTeste({ cargo: 'funcionario' }));
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+    const links = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map((a) => a.textContent?.trim());
+    expect(links).not.toContain('Relatórios');
+    expect(links).not.toContain('Auditoria');
+    expect(links).toContain('Vendas');
   });
 
   async function montar() {

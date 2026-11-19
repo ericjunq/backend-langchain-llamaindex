@@ -1,33 +1,54 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { TitleStrategy } from '@angular/router';
+import { Router, TitleStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
+import { Sessao } from './core/sessao';
 import { TituloDaPagina } from './titulo';
+import { provedoresHttp, usuarioDeTeste } from '../testes/apoio';
 
 describe('App (rotas)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), { provide: TitleStrategy, useClass: TituloDaPagina }],
+      providers: [
+        ...provedoresHttp,
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: TitleStrategy, useClass: TituloDaPagina },
+      ],
     });
   });
 
-  it('abre o painel na raiz e põe o nome do sistema no título da aba', async () => {
+  async function abrir(url: string) {
     const fixture = TestBed.createComponent(App);
-    await TestBed.inject(Router).navigateByUrl('/');
+    await TestBed.inject(Router).navigateByUrl(url);
     await fixture.whenStable();
-    const html = fixture.nativeElement as HTMLElement;
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('deslogado: qualquer página interna leva ao login', async () => {
+    const html = await abrir('/painel');
+    expect(TestBed.inject(Router).url).toBe('/entrar?voltar=%2Fpainel');
+    expect(html.querySelector('h1')?.textContent).toContain('Entrar');
+    expect(TestBed.inject(Title).getTitle()).toBe('Entrar · Gestão Comercial');
+  });
+
+  it('logado com empresa: a raiz abre o painel', async () => {
+    TestBed.inject(Sessao).usuario.set(usuarioDeTeste());
+    const html = await abrir('/');
     expect(TestBed.inject(Router).url).toBe('/painel');
-    expect(html.querySelector('h1')?.textContent).toContain('Painel');
+    expect(html.querySelector('h1')?.textContent).toContain('Olá, Ana');
     expect(TestBed.inject(Title).getTitle()).toBe('Painel · Gestão Comercial');
   });
 
+  it('logado sem empresa: vai para o bem-vindo', async () => {
+    TestBed.inject(Sessao).usuario.set(usuarioDeTeste({ empresa_id: null, cargo: null }));
+    await abrir('/painel');
+    expect(TestBed.inject(Router).url).toBe('/bem-vindo');
+  });
+
   it('mostra a página 404 para endereços desconhecidos', async () => {
-    const fixture = TestBed.createComponent(App);
-    await TestBed.inject(Router).navigateByUrl('/nao-existe');
-    await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Página não encontrada');
+    const html = await abrir('/nao-existe');
+    expect(html.textContent).toContain('Página não encontrada');
   });
 });

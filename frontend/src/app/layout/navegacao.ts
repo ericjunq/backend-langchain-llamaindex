@@ -1,7 +1,6 @@
 import { Bot, ChartColumn, LayoutDashboard, Package, ShieldCheck, ShoppingCart, TrendingUp, Users, UsersRound } from 'lucide';
 import type { IconNode } from 'lucide';
-
-export type Cargo = 'dono' | 'admin' | 'funcionario';
+import type { Cargo } from '../core/api';
 
 export interface ItemMenu {
   rotulo: string;
