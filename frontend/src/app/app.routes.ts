@@ -4,7 +4,7 @@ import { Shell } from './layout/shell';
 import { MENU } from './layout/navegacao';
 
 /** Rotas do menu ainda sem tela: mostram "em construção" (respeitando o cargo). */
-const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas', '/equipe']);
+const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas', '/equipe', '/relatorios', '/previsoes', '/auditoria']);
 const GESTORES = exigeCargo('dono', 'admin');
 const emConstrucao: Route[] = MENU.filter((item) => !PRONTAS.has(item.rota)).map((item) => ({
   path: item.rota.slice(1),
@@ -53,6 +53,18 @@ export const routes: Routes = [
       { path: 'vendas', title: 'Vendas', loadComponent: () => import('./paginas/vendas/lista-vendas').then((m) => m.ListaVendas) },
       { path: 'vendas/nova', title: 'Nova venda', loadComponent: () => import('./paginas/vendas/nova-venda').then((m) => m.NovaVenda) },
       { path: 'equipe', title: 'Equipe', loadComponent: () => import('./paginas/equipe/equipe').then((m) => m.Equipe) },
+      {
+        path: 'relatorios', title: 'Relatórios', canActivate: [GESTORES],
+        loadComponent: () => import('./paginas/relatorios/relatorios').then((m) => m.Relatorios),
+      },
+      {
+        path: 'previsoes', title: 'Previsões', canActivate: [GESTORES],
+        loadComponent: () => import('./paginas/previsoes/previsoes').then((m) => m.Previsoes),
+      },
+      {
+        path: 'auditoria', title: 'Auditoria', canActivate: [exigeCargo('dono')],
+        loadComponent: () => import('./paginas/auditoria/auditoria').then((m) => m.Auditoria),
+      },
       ...emConstrucao,
     ],
   },
