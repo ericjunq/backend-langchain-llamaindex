@@ -25,6 +25,8 @@ export class Sessao {
   readonly autenticado = computed(() => this.usuario() !== null);
   readonly cargo = computed(() => this.usuario()?.cargo ?? null);
   readonly temEmpresa = computed(() => this.usuario()?.empresa_id != null);
+  /** Dono ou admin: gerenciam produtos, estoque e veem números da empresa. */
+  readonly gestor = computed(() => this.cargo() === 'dono' || this.cargo() === 'admin');
 
   private renovacao: Observable<string> | null = null;
   private temporizador: ReturnType<typeof setTimeout> | undefined;

@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { CircleUser, LogOut, Menu, Store, X } from 'lucide';
+import { AvisosNaTela } from '../compartilhado/avisos';
 import { Icone } from '../compartilhado/icone';
 import { Sessao } from '../core/sessao';
 import { menuDoCargo } from './navegacao';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icone, AvisosNaTela],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown.escape)': 'fecharMenu()' },
   template: `
@@ -78,6 +79,8 @@ import { menuDoCargo } from './navegacao';
         <router-outlet />
       </main>
     </div>
+
+    <app-avisos />
   `,
 })
 export class Shell {
