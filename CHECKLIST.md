@@ -37,7 +37,8 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-18**: **frontend criado** em `../frontend-angular` (git próprio): **Angular 22.3** (atualizado do 21 com o projeto ainda vazio: corrigiu as vulnerabilidades das ferramentas, `npm audit` = 0), Tailwind 4, Vitest, zoneless. Etapa F1 pronta: layout com menu lateral responsivo por cargo, lazy loading, título por página, 404, pt-BR. ~78 kB no carregamento inicial. Rodar: `npm start` no frontend + `uvicorn main:app --reload` no backend → http://localhost:4200.
 - **2026-11-18**: **F2 autenticação** pronta no frontend: entrar, criar conta (com aviso de finalidade dos dados), bem-vindo (criar empresa / aceitar convite), sessão em memória + cookie httpOnly, renovação automática e única, guardas por login/empresa/cargo. 36 testes no frontend; fluxo verificado de ponta a ponta pelo proxy (banco temporário `gestao_e2e`, apagado).
 - **2026-11-18**: **F3 painel** pronta: cartões por cargo, gráfico de 30 dias (CSS puro, com tabela acessível), reposição por necessidade com gasto estimado, estoque abaixo do mínimo, últimas vendas; itens do menu ainda sem tela mostram "em construção". 42 testes no frontend; verificado de ponta a ponta com o backend real.
-  - Próximas etapas do frontend: ~~F2 autenticação~~ ✅ → ~~F3 painel~~ ✅ → F4 produtos → F5 clientes → F6 vendas → F7 equipe → F8 relatórios/previsões/auditoria → F9 assistente → F10 minha conta.
+- **2026-11-20**: **F4 produtos** pronta: lista paginada com filtros na URL, cadastro, edição (nome e estoque não editáveis: estoque só por reposição), repor estoque e excluir/desativar com confirmação; peças reutilizáveis (diálogo nativo, avisos, paginação). 52 testes no frontend.
+  - Próximas etapas do frontend: ~~F2 autenticação~~ ✅ → ~~F3 painel~~ ✅ → ~~F4 produtos~~ ✅ → F4 produtos → F5 clientes → F6 vendas → F7 equipe → F8 relatórios/previsões/auditoria → F9 assistente → F10 minha conta.
 - **2026-11-18**: backend: **`GET /painel`** para a etapa F3 do frontend (1 chamada; 2 consultas para todos, +5 para gestores). Comparação de faturamento com o **mesmo período** do mês anterior (o mês atual está incompleto; comparar com o mês inteiro sempre pareceria queda).
 - **2026-11-20**: usuário autorizou seguir com F4→F10 no frontend. Backend: **funcionário não recebe `preco_compra`** em `GET /produtos` e `GET /produtos/{id}` (o campo some da resposta; custo é informação sensível do negócio).
 - **Próximos passos sugeridos:**
@@ -208,4 +209,9 @@ Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|seme
   - Uma rota agregadora no backend (`GET /painel`) em vez de várias chamadas da tela: menos idas e voltas e nada de listas inteiras trafegando.
   - Gráfico em CSS puro (sem biblioteca) para o painel abrir leve; biblioteca de gráficos só se a etapa de relatórios precisar.
   - `httpResource` (signals) para os dados da tela. Nos testes, o `whenStable` do Angular 22 espera requisições pendentes: usar `TestBed.tick()` antes de responder.
+- **2026-11-20**: F4 (produtos). Decisões:
+  - Paginação "Anterior/Próxima" pedindo **1 item a mais** (21) para saber se há próxima página: a API não precisa de `COUNT` (caro em tabela grande).
+  - Filtros de produto **na URL** (não é dado pessoal): voltar e compartilhar o link funcionam. Busca com espera de 300 ms (não consulta a cada tecla).
+  - `<dialog>` nativo para confirmações: foco preso, Esc e fundo inerte sem biblioteca.
+  - Estoque só muda por **reposição** (ou venda): o formulário de edição não deixa alterar a quantidade (a auditoria registra reposições com quantidade e estoque final).
 - **2026-11-18**: regra combinada: **um commit por alteração**, no formato `tipo: descrição` (feat, fix, refactor, test, docs, chore).
