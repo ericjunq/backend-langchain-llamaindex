@@ -4,7 +4,7 @@ import { Shell } from './layout/shell';
 import { MENU } from './layout/navegacao';
 
 /** Rotas do menu ainda sem tela: mostram "em construção" (respeitando o cargo). */
-const PRONTAS = new Set(['/painel', '/produtos']);
+const PRONTAS = new Set(['/painel', '/produtos', '/clientes']);
 const GESTORES = exigeCargo('dono', 'admin');
 const emConstrucao: Route[] = MENU.filter((item) => !PRONTAS.has(item.rota)).map((item) => ({
   path: item.rota.slice(1),
@@ -44,6 +44,7 @@ export const routes: Routes = [
         path: 'produtos/:id', title: 'Editar produto', canActivate: [GESTORES],
         loadComponent: () => import('./paginas/produtos/formulario-produto').then((m) => m.FormularioProduto),
       },
+      { path: 'clientes', title: 'Clientes', loadComponent: () => import('./paginas/clientes/lista-clientes').then((m) => m.ListaClientes) },
       ...emConstrucao,
     ],
   },
