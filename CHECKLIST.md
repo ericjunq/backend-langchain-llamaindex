@@ -38,7 +38,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-18**: **F2 autenticação** pronta no frontend: entrar, criar conta (com aviso de finalidade dos dados), bem-vindo (criar empresa / aceitar convite), sessão em memória + cookie httpOnly, renovação automática e única, guardas por login/empresa/cargo. 36 testes no frontend; fluxo verificado de ponta a ponta pelo proxy (banco temporário `gestao_e2e`, apagado).
 - **2026-11-18**: **F3 painel** pronta: cartões por cargo, gráfico de 30 dias (CSS puro, com tabela acessível), reposição por necessidade com gasto estimado, estoque abaixo do mínimo, últimas vendas; itens do menu ainda sem tela mostram "em construção". 42 testes no frontend; verificado de ponta a ponta com o backend real.
 - **2026-11-20**: **F4 produtos** pronta: lista paginada com filtros na URL, cadastro, edição (nome e estoque não editáveis: estoque só por reposição), repor estoque e excluir/desativar com confirmação; peças reutilizáveis (diálogo nativo, avisos, paginação). 52 testes no frontend.
-  - Próximas etapas do frontend: ~~F2 autenticação~~ ✅ → ~~F3 painel~~ ✅ → ~~F4 produtos~~ ✅ → ~~F5 clientes~~ ✅ → ~~F6 vendas~~ ✅ → ~~F7 equipe~~ ✅ → ~~F8 relatórios/previsões/auditoria~~ ✅ → ~~F9 assistente~~ ✅ → F4 produtos → F5 clientes → F6 vendas → F7 equipe → F8 relatórios/previsões/auditoria → F9 assistente → F10 minha conta.
+  - Próximas etapas do frontend: ~~F2 autenticação~~ ✅ → ~~F3 painel~~ ✅ → ~~F4 produtos~~ ✅ → ~~F5 clientes~~ ✅ → ~~F6 vendas~~ ✅ → ~~F7 equipe~~ ✅ → ~~F8 relatórios/previsões/auditoria~~ ✅ → ~~F9 assistente~~ ✅ → ~~F10 minha conta~~ ✅ (**frontend completo**) → F4 produtos → F5 clientes → F6 vendas → F7 equipe → F8 relatórios/previsões/auditoria → F9 assistente → F10 minha conta.
 - **2026-11-18**: backend: **`GET /painel`** para a etapa F3 do frontend (1 chamada; 2 consultas para todos, +5 para gestores). Comparação de faturamento com o **mesmo período** do mês anterior (o mês atual está incompleto; comparar com o mês inteiro sempre pareceria queda).
 - **2026-11-20**: usuário autorizou seguir com F4→F10 no frontend. Backend: **funcionário não recebe `preco_compra`** em `GET /produtos` e `GET /produtos/{id}` (o campo some da resposta; custo é informação sensível do negócio).
 - **2026-11-20**: **F5 clientes** pronta: busca por nome/email/CPF/telefone **no corpo** (termo só em memória, fora da URL e do histórico), lista só com nome e data, cadastro manual, edição que só troca email/telefone se informados, exclusão com aviso de anonimização. 59 testes no frontend.
@@ -47,12 +47,13 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-20**: **F7 equipe** pronta: membros e cargos; dono troca cargo, remove, edita contatos da empresa e gera convite com link `/convite#codigo` (código no fragmento: não vai ao servidor nem a logs; a barra de endereço é limpa). 71 testes no frontend. Obs.: a API não guarda a data de entrada na empresa; a tela mostra "conta criada em".
 - **2026-11-20**: **F8** pronta: relatórios (vendas só dono; produtos dono/admin) com exportação Excel, previsões (reposição por necessidade com gasto estimado, previsão detalhada por produto) e auditoria (só dono, ações em linguagem comum, origem assistente). Rankings em barras CSS (sem biblioteca de gráficos). 76 testes no frontend.
 - **2026-11-20**: **F9 assistente** pronto: chat com a IA local, histórico só em memória (apagado ao sair, máx. 10 mensagens enviadas), ações em cartões "Aguardando sua confirmação" com estados feito/cancelada/expirada/erro, ferramentas consultadas em linguagem comum. Todos os itens do menu têm tela. 80 testes no frontend.
+- **2026-11-20**: **F10 minha conta** pronta (editar dados, exportar JSON, sair de todos, anonimizar). **Frontend completo: todas as telas do menu funcionando.** 86 testes no frontend, 144 no backend.
 - **Próximos passos sugeridos:**
-  1. ~~Relatório de produtos~~ ✅ · ~~Previsão v1~~ ✅ · ~~Chat (leitura)~~ ✅
-  2. ~~Ações com confirmação no chat~~ ✅
-  3. Envio de email (transparência LGPD: troca de senha/email) e rotas de direitos do titular.
-  4. Frontend Angular.
-  5. Previsão v2 (se os dados justificarem): backtest da v1 (erro médio por produto) antes de trocar de modelo; previsão de preço/margem.
+  1. Testar o sistema completo no navegador (fluxo real: criar conta → empresa → produtos → vendas → relatórios → assistente) e ajustar o visual/usabilidade com o retorno do usuário.
+  2. Teste ponta a ponta automatizado no navegador (Playwright) dos fluxos principais.
+  3. Pendências de backend do CHECKLIST (transferência de dono, rateio de desconto na margem, teste de concorrência real).
+  4. Preparação para produção (HTTPS, servidor, Redis para limite de login, SMTP, backup, Ollama no servidor).
+  5. Previsão v2 (backtest da v1 antes de trocar de modelo).
 
 ## 🗺️ Mapa de rotas (REST)
 
