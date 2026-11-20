@@ -4,7 +4,7 @@ import { Shell } from './layout/shell';
 import { MENU } from './layout/navegacao';
 
 /** Rotas do menu ainda sem tela: mostram "em construção" (respeitando o cargo). */
-const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas', '/equipe', '/relatorios', '/previsoes', '/auditoria']);
+const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas', '/equipe', '/relatorios', '/previsoes', '/auditoria', '/assistente']);
 const GESTORES = exigeCargo('dono', 'admin');
 const emConstrucao: Route[] = MENU.filter((item) => !PRONTAS.has(item.rota)).map((item) => ({
   path: item.rota.slice(1),
@@ -65,6 +65,7 @@ export const routes: Routes = [
         path: 'auditoria', title: 'Auditoria', canActivate: [exigeCargo('dono')],
         loadComponent: () => import('./paginas/auditoria/auditoria').then((m) => m.Auditoria),
       },
+      { path: 'assistente', title: 'Assistente', loadComponent: () => import('./paginas/assistente/assistente').then((m) => m.Assistente) },
       ...emConstrucao,
     ],
   },
