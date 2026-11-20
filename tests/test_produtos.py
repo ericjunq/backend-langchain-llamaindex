@@ -82,3 +82,14 @@ def test_listar_produtos_com_filtros_de_data(client, loja):
     assert client.get('/produtos?data_inicial=2025-02-01&data_final=2025-01-01', headers=h).status_code == 400
     assert client.get('/produtos?periodo=ano&data_final=2025-01-01', headers=h).status_code == 400
     assert estoque(client, h, loja.produto['id']) == 10
+
+
+def test_funcionario_nao_recebe_preco_de_compra(client, loja):
+    pid = loja.produto['id']
+    for url in ('/produtos', f'/produtos/{pid}'):
+        corpo = client.get(url, headers=loja.func.headers).json()
+        item = corpo[0] if isinstance(corpo, list) else corpo
+        assert 'preco_compra' not in item and item['preco_venda'] == '25.50'
+        corpo = client.get(url, headers=loja.dono.headers).json()
+        item = corpo[0] if isinstance(corpo, list) else corpo
+        assert item['preco_compra'] == '10.00'

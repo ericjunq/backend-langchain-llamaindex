@@ -8,6 +8,15 @@ from models.usuario_model import Usuarios
 from utils.data_filter import IntervaloData, get_intervalo_data
 from utils.paginacao import Paginacao, get_paginacao
 import services.produto_service as service
+from utils.enums import CargosEnum
+
+
+def _visao(produto, usuario: Usuarios) -> ProdutoResponse:
+    """Funcionário não recebe o preço de compra (o campo nem aparece na resposta)."""
+    resposta = ProdutoResponse.model_validate(produto, from_attributes=True)
+    if usuario.cargo == CargosEnum.funcionario:
+        return ProdutoResponse(**resposta.model_dump(exclude={'preco_compra'}))
+    return resposta
 
 produto_router = APIRouter(prefix='/produtos', tags=['produtos'])
 
@@ -20,7 +29,7 @@ def criar_produto(
     return service.criar_produto(dados, db, usuario)
 
 # Produto não tem dado pessoal: todos os filtros podem ir na URL.
-@produto_router.get('', response_model=List[ProdutoResponse])
+@produto_router.get('', response_model=List[ProdutoResponse], response_model_exclude_unset=True)
 def listar_produtos(
     filtros: FiltrarProdutos = Depends(),
     intervalo: Optional[IntervaloData] = Depends(get_intervalo_data),
@@ -28,11 +37,11 @@ def listar_produtos(
     db: Session = Depends(get_db),
     usuario: Usuarios = Depends(get_current_user)
 ):
-    return service.listar_produtos(filtros, paginacao, db, usuario, intervalo)
+    return [_visao(p, usuario) for p in service.listar_produtos(filtros, paginacao, db, usuario, intervalo)]
 
-@produto_router.get('/{id}', response_model=ProdutoResponse)
+@produto_router.get('/{id}', response_model=ProdutoResponse, response_model_exclude_unset=True)
 def obter_produto(id: int, db: Session = Depends(get_db), usuario: Usuarios = Depends(get_current_user)):
-    return service.obter_produto(id, db, usuario)
+    return _visao(service.obter_produto(id, db, usuario), usuario)
 
 @produto_router.patch('/{id}', response_model=ProdutoResponse)
 def editar_produto(

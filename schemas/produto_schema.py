@@ -19,7 +19,8 @@ class ProdutoResponse(BaseModel):
     codigo_produto: str
     descricao: str
     quantidade: int
-    preco_compra: Decimal
+    # Custo é informação sensível do negócio: só dono/admin recebem (para funcionário o campo some).
+    preco_compra: Optional[Decimal] = None
     preco_venda: Decimal
     estoque_min: int
     created_at: datetime
