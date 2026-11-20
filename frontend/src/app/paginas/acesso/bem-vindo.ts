@@ -7,6 +7,7 @@ import { Building2, Ticket } from 'lucide';
 import { Icone } from '../../compartilhado/icone';
 import { quantidadeDeDigitos } from '../../compartilhado/validadores';
 import { API } from '../../core/api';
+import { ConvitePendente } from '../../core/convite-pendente';
 import { mensagemDeErro } from '../../core/erros';
 import { Sessao } from '../../core/sessao';
 import { MolduraAcesso } from './moldura-acesso';
@@ -85,6 +86,7 @@ export class BemVindo {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly convitePendente = inject(ConvitePendente);
 
   protected readonly iconeEmpresa = Building2;
   protected readonly iconeConvite = Ticket;
@@ -95,7 +97,8 @@ export class BemVindo {
     email: ['', [Validators.required, Validators.email]],
     telefone: ['', [Validators.required, quantidadeDeDigitos(10, 11)]],
   });
-  protected readonly convite = this.fb.group({ token: ['', Validators.required] });
+  // Veio de um link de convite? O código já aparece preenchido.
+  protected readonly convite = this.fb.group({ token: [inject(ConvitePendente).codigo() ?? '', Validators.required] });
 
   protected readonly enviando = signal(false);
   protected readonly erroEmpresa = signal<string | null>(null);
@@ -126,6 +129,7 @@ export class BemVindo {
     try {
       await firstValueFrom(chamada());
       await this.sessao.carregarUsuario(); // agora com empresa e cargo
+      this.convitePendente.codigo.set(null);
       await this.router.navigateByUrl('/painel');
     } catch (e) {
       erro.set(mensagemDeErro(e));

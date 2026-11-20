@@ -1,6 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { ConvitePendente } from '../../core/convite-pendente';
 import { Sessao } from '../../core/sessao';
 import { provedoresHttp, ticks, usuarioDeTeste } from '../../../testes/apoio';
 import { BemVindo } from './bem-vindo';
@@ -144,6 +145,13 @@ describe('telas de acesso', () => {
       await ticks(10);
       expect(TestBed.inject(Sessao).temEmpresa()).toBe(true);
       expect(navegar).toHaveBeenCalledWith('/painel');
+    });
+
+    it('vindo do link de convite, o código já aparece preenchido', async () => {
+      TestBed.inject(ConvitePendente).codigo.set('xyz-789');
+      const fixture = TestBed.createComponent(BemVindo);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#codigo')!.value).toBe('xyz-789');
     });
 
     it('aceita o convite enviando o código no corpo (nunca na URL)', async () => {

@@ -4,7 +4,7 @@ import { Shell } from './layout/shell';
 import { MENU } from './layout/navegacao';
 
 /** Rotas do menu ainda sem tela: mostram "em construção" (respeitando o cargo). */
-const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas']);
+const PRONTAS = new Set(['/painel', '/produtos', '/clientes', '/vendas', '/equipe']);
 const GESTORES = exigeCargo('dono', 'admin');
 const emConstrucao: Route[] = MENU.filter((item) => !PRONTAS.has(item.rota)).map((item) => ({
   path: item.rota.slice(1),
@@ -23,6 +23,11 @@ export const routes: Routes = [
   {
     path: 'cadastro', title: 'Criar conta', canActivate: [soVisitante],
     loadComponent: () => import('./paginas/acesso/cadastro').then((m) => m.Cadastro),
+  },
+  {
+    // Link de convite: /convite#codigo (o código fica no fragmento, que não vai ao servidor).
+    path: 'convite', title: 'Convite',
+    loadComponent: () => import('./paginas/acesso/convite').then((m) => m.Convite),
   },
   {
     path: 'bem-vindo', title: 'Bem-vindo', canActivate: [semEmpresa],
@@ -47,6 +52,7 @@ export const routes: Routes = [
       { path: 'clientes', title: 'Clientes', loadComponent: () => import('./paginas/clientes/lista-clientes').then((m) => m.ListaClientes) },
       { path: 'vendas', title: 'Vendas', loadComponent: () => import('./paginas/vendas/lista-vendas').then((m) => m.ListaVendas) },
       { path: 'vendas/nova', title: 'Nova venda', loadComponent: () => import('./paginas/vendas/nova-venda').then((m) => m.NovaVenda) },
+      { path: 'equipe', title: 'Equipe', loadComponent: () => import('./paginas/equipe/equipe').then((m) => m.Equipe) },
       ...emConstrucao,
     ],
   },
