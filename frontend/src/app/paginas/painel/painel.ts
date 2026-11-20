@@ -25,7 +25,7 @@ const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
         <p class="mt-1 text-sm text-texto-suave">Resumo das vendas e do estoque</p>
       </div>
       <div class="flex gap-2">
-        <a routerLink="/vendas" class="botao-primario"><app-icone [icone]="icones.venda" [tamanho]="16" /> Nova venda</a>
+        <a routerLink="/vendas/nova" class="botao-primario"><app-icone [icone]="icones.venda" [tamanho]="16" /> Nova venda</a>
         @if (gestor()) {
           <a routerLink="/produtos" class="botao-secundario"><app-icone [icone]="icones.repor" [tamanho]="16" /> Repor estoque</a>
         }

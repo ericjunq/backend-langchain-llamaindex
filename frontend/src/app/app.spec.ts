@@ -61,10 +61,10 @@ describe('App (rotas)', () => {
 
   it('itens do menu ainda sem tela mostram "em construção" com o título certo', async () => {
     TestBed.inject(Sessao).usuario.set(usuarioDeTeste());
-    const html = await abrir('/vendas');
-    expect(html.querySelector('main h1')?.textContent).toContain('Vendas');
+    const html = await abrir('/equipe');
+    expect(html.querySelector('main h1')?.textContent).toContain('Equipe');
     expect(html.textContent).toContain('Esta área está em construção');
-    expect(TestBed.inject(Title).getTitle()).toBe('Vendas · Gestão Comercial');
+    expect(TestBed.inject(Title).getTitle()).toBe('Equipe · Gestão Comercial');
   });
 
   it('cargo sem permissão não abre a área (volta ao painel)', async () => {
