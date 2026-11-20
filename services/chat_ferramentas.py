@@ -37,12 +37,7 @@ def compactar(dados) -> str:
     return json.dumps(dados, ensure_ascii=False, separators=(',', ':'), default=str)
 
 
-def nome_curto(nome: Optional[str]) -> Optional[str]:
-    """'Maria Souza Lima' → 'Maria S.' (mínima exposição)."""
-    if not nome:
-        return None
-    partes = nome.split()
-    return partes[0] if len(partes) == 1 else f'{partes[0]} {partes[1][0]}.'
+from utils.lgpd import nome_curto  # noqa: E402  (reexportado: usado por outros módulos)
 
 
 def _intervalo(periodo: Optional[str]) -> Optional[IntervaloData]:

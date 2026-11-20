@@ -126,7 +126,10 @@ def cancelar_venda(id: int, cancelamento: CancelarVenda, db: Session, usuario: U
 def _query_vendas(db: Session, usuario: Usuarios):
     return (
         db.query(Vendas)
-        .options(selectinload(Vendas.itens))  # itens de todas as vendas em 1 consulta extra
+        # Itens, produtos, clientes e vendedores de TODAS as vendas da página em 4 consultas extras
+        # (uma por relação), e não uma por venda.
+        .options(selectinload(Vendas.itens).selectinload(ItemVendas.produto),
+                 selectinload(Vendas.cliente), selectinload(Vendas.usuario))
         .filter(Vendas.empresa_id == usuario.empresa_id)
     )
 

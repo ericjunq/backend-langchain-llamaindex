@@ -42,6 +42,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-18**: backend: **`GET /painel`** para a etapa F3 do frontend (1 chamada; 2 consultas para todos, +5 para gestores). Comparação de faturamento com o **mesmo período** do mês anterior (o mês atual está incompleto; comparar com o mês inteiro sempre pareceria queda).
 - **2026-11-20**: usuário autorizou seguir com F4→F10 no frontend. Backend: **funcionário não recebe `preco_compra`** em `GET /produtos` e `GET /produtos/{id}` (o campo some da resposta; custo é informação sensível do negócio).
 - **2026-11-20**: **F5 clientes** pronta: busca por nome/email/CPF/telefone **no corpo** (termo só em memória, fora da URL e do histórico), lista só com nome e data, cadastro manual, edição que só troca email/telefone se informados, exclusão com aviso de anonimização. 59 testes no frontend.
+- **2026-11-20**: backend para a F6: a venda devolve `cliente_nome` (abreviado), `vendedor_nome` (primeiro nome) e `produto_nome` em cada item, carregados em lote (`selectinload`, 4 consultas extras por página, não por venda). `nome_curto` foi para `utils/lgpd.py`.
 - **Próximos passos sugeridos:**
   1. ~~Relatório de produtos~~ ✅ · ~~Previsão v1~~ ✅ · ~~Chat (leitura)~~ ✅
   2. ~~Ações com confirmação no chat~~ ✅

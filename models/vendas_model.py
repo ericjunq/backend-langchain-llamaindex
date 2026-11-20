@@ -27,6 +27,16 @@ class Vendas(Base):
     usuario = relationship("Usuarios", back_populates="vendas")
     itens = relationship("ItemVendas", back_populates='venda', cascade='all, delete-orphan')
 
+    # Nomes para as telas (carregados em lote com selectinload nas listagens).
+    @property
+    def cliente_nome(self):
+        from utils.lgpd import nome_curto
+        return nome_curto(self.cliente.nome) if self.cliente else None  # LGPD: abreviado
+
+    @property
+    def vendedor_nome(self):
+        return self.usuario.nome if self.usuario else None
+
     __table_args__ = (
         # Listagens e relatórios filtram por empresa + data: índice composto cobre os dois.
         Index('ix_vendas_empresa_created', 'empresa_id', 'created_at'),
@@ -46,3 +56,7 @@ class ItemVendas(Base):
 
     venda = relationship('Vendas', back_populates='itens')
     produto = relationship('Produtos', back_populates='itens_vendas')
+
+    @property
+    def produto_nome(self):
+        return self.produto.nome if self.produto else None

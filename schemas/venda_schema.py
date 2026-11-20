@@ -18,6 +18,7 @@ class VendaSchema(BaseModel):
 
 class ItemVendaResponse(BaseModel):
     produto_id: int
+    produto_nome: Optional[str] = None
     quantidade: int
     preco_unitario: Decimal
     subtotal: Decimal
@@ -26,7 +27,9 @@ class VendaResponse(BaseModel):
     id: int
     descricao: str
     cliente_id: Optional[int] = None
+    cliente_nome: Optional[str] = None      # abreviado ("Maria S.")
     usuario_id: int
+    vendedor_nome: Optional[str] = None     # primeiro nome de quem vendeu
     itens: List[ItemVendaResponse]
     valor_total: Decimal
     desconto: Decimal

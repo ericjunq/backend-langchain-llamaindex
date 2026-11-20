@@ -19,7 +19,7 @@ from models.usuario_model import Usuarios
 from models.vendas_model import Vendas
 from security.permissoes import GESTORES, exigir_empresa
 from security.settings import settings
-from services.chat_ferramentas import nome_curto
+from utils.lgpd import nome_curto
 from services.previsao_service import _fuso, hoje_local, sugerir_reposicao
 from utils.enums import StatusVenda
 

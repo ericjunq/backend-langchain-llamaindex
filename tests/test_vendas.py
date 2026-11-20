@@ -8,7 +8,8 @@ def test_venda_calcula_valores_no_servidor_e_baixa_estoque(client, loja):
                     valor_total='0.01', valor_final='0.01')  # campos ignorados: o servidor calcula
     assert r.status_code == 201
     venda = r.json()
-    assert venda['itens'] == [{'produto_id': pid, 'quantidade': 3, 'preco_unitario': '25.50', 'subtotal': '76.50'}]
+    assert venda['itens'] == [{'produto_id': pid, 'produto_nome': loja.produto['nome'], 'quantidade': 3,
+                              'preco_unitario': '25.50', 'subtotal': '76.50'}]
     assert (venda['valor_total'], venda['desconto'], venda['valor_final']) == ('76.50', '6.50', '70.00')
     assert venda['usuario_id'] == loja.func.id and venda['empresa_id'] == loja.empresa['id']
     assert estoque(client, loja.dono.headers, pid) == 7
@@ -117,3 +118,15 @@ def test_filtros_de_vendas(client, loja):
     assert ids('status=cancelada') == [v2]
     assert ids('status=concluida&forma_pagamento=pix') == [v1]
     assert ids(f'usuario_id={loja.dono.id}') == []
+
+
+def test_venda_traz_nomes_sem_expor_dados(client, loja, db):
+    from models.cliente_model import Clientes
+    db.get(Clientes, loja.cliente['id']).nome = 'Maria Souza Lima'
+    db.commit()
+    criar_venda(client, loja.func.headers, [(loja.produto['id'], 1)], cliente_id=loja.cliente['id'])
+    [venda] = client.get('/vendas', headers=loja.dono.headers).json()
+    assert venda['cliente_nome'] == 'Maria S.'
+    assert venda['vendedor_nome'] == client.get('/usuarios/me', headers=loja.func.headers).json()['nome']
+    assert venda['itens'][0]['produto_nome'] == loja.produto['nome']
+    assert 'Souza Lima' not in str(venda)
