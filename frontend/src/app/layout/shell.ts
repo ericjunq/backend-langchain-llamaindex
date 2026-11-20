@@ -61,13 +61,13 @@ import { menuDoCargo } from './navegacao';
           <app-icone [icone]="iconeMenu" />
         </button>
         <div class="ml-auto flex items-center gap-3">
-          <div class="flex items-center gap-2 text-sm">
+          <a routerLink="/conta" class="flex items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-fundo" title="Minha conta">
             <app-icone [icone]="iconeUsuario" class="text-texto-suave" />
             <span class="font-medium">{{ sessao.usuario()?.nome }}</span>
             @if (sessao.cargo(); as cargo) {
               <span class="rounded-full bg-marca-50 px-2 py-0.5 text-xs font-medium text-marca-700">{{ rotuloCargo[cargo] }}</span>
             }
-          </div>
+          </a>
           <button type="button" class="rounded-md p-2 text-texto-suave hover:bg-fundo hover:text-texto"
                   aria-label="Sair" title="Sair" (click)="sessao.sair()">
             <app-icone [icone]="iconeSair" />

@@ -66,6 +66,7 @@ export const routes: Routes = [
         loadComponent: () => import('./paginas/auditoria/auditoria').then((m) => m.Auditoria),
       },
       { path: 'assistente', title: 'Assistente', loadComponent: () => import('./paginas/assistente/assistente').then((m) => m.Assistente) },
+      { path: 'conta', title: 'Minha conta', loadComponent: () => import('./paginas/conta/minha-conta').then((m) => m.MinhaConta) },
       ...emConstrucao,
     ],
   },
