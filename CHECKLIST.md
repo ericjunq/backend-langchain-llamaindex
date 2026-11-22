@@ -49,12 +49,11 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-20**: **F9 assistente** pronto: chat com a IA local, histórico só em memória (apagado ao sair, máx. 10 mensagens enviadas), ações em cartões "Aguardando sua confirmação" com estados feito/cancelada/expirada/erro, ferramentas consultadas em linguagem comum. Todos os itens do menu têm tela. 80 testes no frontend.
 - **2026-11-20**: **F10 minha conta** pronta (editar dados, exportar JSON, sair de todos, anonimizar). **Frontend completo: todas as telas do menu funcionando.** 86 testes no frontend, 144 no backend.
 - **2026-11-21**: **monorepo nesta mesma pasta/repositório** (pedido do usuário: manter o chat e o vínculo com o GitHub): backend movido para `backend/` com `git mv` (histórico preservado, **sem push forçado**) e frontend trazido para `frontend/` com o histórico completo. CLAUDE.md geral e CHECKLIST na raiz; `frontend/CLAUDE.md` com as regras do Angular.
-- **Próximos passos sugeridos:**
-  1. Testar o sistema completo no navegador (fluxo real: criar conta → empresa → produtos → vendas → relatórios → assistente) e ajustar o visual/usabilidade com o retorno do usuário.
-  2. Teste ponta a ponta automatizado no navegador (Playwright) dos fluxos principais.
-  3. Pendências de backend do CHECKLIST (transferência de dono, rateio de desconto na margem, teste de concorrência real).
-  4. Preparação para produção (HTTPS, servidor, Redis para limite de login, SMTP, backup, Ollama no servidor).
-  5. Previsão v2 (backtest da v1 antes de trocar de modelo).
+- **2026-11-21**: **novo ciclo: previsões com machine learning** (pedido do usuário). Plano aprovado em 5 etapas:
+  - **P1** filtros de tempo (+ semana e trimestre; datas específicas já existem) e **lucro bruto, margem % e markup % por produto** (desconto da venda rateado entre os itens). ← em andamento
+  - **P2** motor de previsão: faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes; horizontes semana/mês/trimestre/semestre/ano; modelos concorrendo por backtest (método atual, Holt-Winters, gradient boosting global com feriados BR); erro médio exibido; cálculo de madrugada + botão "recalcular agora"; resultados guardados em tabela.
+  - **P3** relatório de previsões (tela + Excel). **P4** ferramentas do assistente para previsões. **P5** frontend (abas em Previsões, gráfico de linha com faixa provável em SVG próprio).
+- **Próximos passos depois desse ciclo:** testar tudo no navegador com o usuário; teste ponta a ponta no navegador (Playwright); pendências de backend; preparação para produção.
 
 ## 🗺️ Mapa de rotas (REST)
 
@@ -223,4 +222,10 @@ Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|seme
   - `<dialog>` nativo para confirmações: foco preso, Esc e fundo inerte sem biblioteca.
   - Estoque só muda por **reposição** (ou venda): o formulário de edição não deixa alterar a quantidade (a auditoria registra reposições com quantidade e estoque final).
 - **2026-11-21**: monorepo. Decisão: o usuário trabalha sozinho num produto só e quase toda mudança atravessa API e tela (painel, cookie de sessão, nomes nas vendas, custo escondido): com dois repositórios isso virava dois commits que precisavam andar juntos. Agora é um commit só, um CHECKLIST e um CLAUDE.md. Feito **no repositório que já estava no GitHub** (backend com `git mv` → push normal); o frontend, que só existia localmente, entrou com o histórico reescrito para `frontend/` (`git filter-repo`) e merge sem histórico comum. Deploy separado continua possível (pastas independentes).
+- **2026-11-21**: previsões com ML. Decisões do usuário (todas as recomendadas):
+  - **"% de lucro" = margem E markup**, cada um com o nome: margem = lucro ÷ preço de venda; markup = lucro ÷ custo. Sempre pelo custo da época da venda e com **desconto rateado** entre os itens (sem isso o lucro por produto sai inflado).
+  - **"Lucro" é lucro BRUTO** (vendas − custo das mercadorias): o sistema não conhece despesas (aluguel, salários, impostos). Lucro líquido exigiria um módulo de despesas (ideia futura).
+  - Bibliotecas: **scikit-learn, statsmodels, holidays**. Tudo roda no servidor; os modelos usam só números agregados (LGPD).
+  - Previsões **calculadas de madrugada** e guardadas (telas e assistente leem pronto) + botão "recalcular agora".
+  - Honestidade: com pouco histórico o ML não vence a estatística simples; o backtest escolhe e a tela mostra o erro e a confiança.
 - **2026-11-18**: regra combinada: **um commit por alteração**, no formato `tipo: descrição` (feat, fix, refactor, test, docs, chore).
