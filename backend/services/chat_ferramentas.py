@@ -111,6 +111,18 @@ class ArgsUltimasVendas(BaseModel):
 class ArgsBuscarClientes(BaseModel):
     nome: str = Field(min_length=2, description='Parte do nome do cliente')
 
+Horizonte = Literal['semana', 'mes', 'trimestre', 'semestre', 'ano']
+DESC_HORIZONTE = 'Próximos 7 dias (semana), 30 (mes), 90 (trimestre), 180 (semestre) ou 365 (ano)'
+
+class ArgsPrevisaoNegocio(BaseModel):
+    horizonte: Horizonte = Field('mes', description=DESC_HORIZONTE)
+
+class ArgsPrevisaoProdutos(BaseModel):
+    horizonte: Horizonte = Field('mes', description=DESC_HORIZONTE)
+    ordem: Literal['mais_lucro', 'menos_lucro'] = Field('mais_lucro', description='Os que mais ou os que menos devem dar lucro')
+
+SEM_PREVISOES = {'situacao': 'As previsões ainda não foram calculadas. Um gestor pode usar "Recalcular" na tela de Previsões.'}
+
 
 def criar_ferramentas_leitura(db: Session, usuario: Usuarios) -> list[StructuredTool]:
 
@@ -180,6 +192,42 @@ def criar_ferramentas_leitura(db: Session, usuario: Usuarios) -> list[Structured
         clientes = cliente_service.listar_clientes(db, usuario, Paginacao(LIMITE, 0), filtro=FiltrarCliente(nome=nome))
         return compactar([nome_curto(c.nome) for c in clientes])
 
+    # --- Previsões com ML (leem o que já foi calculado; só dono/admin: o service confere) ---
+    def previsao_negocio(horizonte: str = 'mes') -> str:
+        import services.previsao_ml_service as ml
+        r = ml.resumo(db, usuario, horizonte)
+        if not r['disponivel']:
+            return compactar(SEM_PREVISOES)
+        series = {}
+        for nome, s in r['series'].items():
+            item = {'previsto': s['valor'], 'periodo_anterior': s['periodo_anterior'], 'variacao_pct': s['variacao_pct'],
+                    'confianca': s['confianca']}
+            if 'minimo' in s:
+                item['faixa'] = [s['minimo'], s['maximo']]
+            series[nome] = item
+        return compactar({'periodo': r['rotulo'], **series,
+                          'obs': 'valores ESTIMADOS; lucro é BRUTO (sem despesas como aluguel e salários)'})
+
+    def previsao_lucro_produtos(horizonte: str = 'mes', ordem: str = 'mais_lucro') -> str:
+        import services.previsao_ml_service as ml
+        r = ml.produtos(db, usuario, horizonte, limite=10_000)
+        if not r['disponivel']:
+            return compactar(SEM_PREVISOES)
+        itens = r['itens'] if ordem == 'mais_lucro' else sorted(r['itens'], key=lambda i: i['lucro_bruto_estimado'])
+        return compactar({'periodo': r['rotulo'], 'lucro_bruto_total_estimado': r['lucro_bruto_estimado_total'], 'produtos': [
+            {'produto': i['produto'], 'unidades': i['unidades'], 'lucro_bruto': i['lucro_bruto_estimado'],
+             'margem_pct': i['margem_pct'], 'markup_pct': i['markup_pct'], 'confianca': i['confianca']}
+            for i in itens[:5]], 'obs': 'valores ESTIMADOS; margem = lucro ÷ venda; markup = lucro ÷ custo'})
+
+    def previsao_clientes(horizonte: str = 'mes') -> str:
+        import services.previsao_ml_service as ml
+        r = ml.clientes(db, usuario, horizonte)
+        if not r['disponivel']:
+            return compactar(SEM_PREVISOES)
+        return compactar({'periodo': r['rotulo'], 'base_atual': r['base_atual'], 'novos_previstos': r['novos_previstos'],
+                          'faixa': [r['novos_minimo'], r['novos_maximo']], 'novos_periodo_anterior': r['novos_periodo_anterior'],
+                          'crescimento_pct': r['crescimento_pct'], 'confianca': r['confianca']})
+
     def ferramenta(func, args, descricao):
         return StructuredTool.from_function(func=func, name=func.__name__, description=descricao, args_schema=args)
 
@@ -197,6 +245,13 @@ def criar_ferramentas_leitura(db: Session, usuario: Usuarios) -> list[Structured
                    'Resumo do estoque: valor em estoque, margem, produtos abaixo do mínimo e sem venda.'),
         ferramenta(ultimas_vendas, ArgsUltimasVendas, 'Últimas vendas registradas (as mais recentes primeiro).'),
         ferramenta(buscar_clientes, ArgsBuscarClientes, 'Busca clientes pelo nome. Devolve os nomes abreviados.'),
+        ferramenta(previsao_negocio, ArgsPrevisaoNegocio,
+                   'PREVISÃO para o futuro: faturamento, lucro bruto, nº de vendas, ticket médio e clientes novos, '
+                   'com faixa provável, comparação com o período anterior e confiança.'),
+        ferramenta(previsao_lucro_produtos, ArgsPrevisaoProdutos,
+                   'PREVISÃO por produto: quais devem dar mais (ou menos) lucro bruto, com unidades, margem e markup.'),
+        ferramenta(previsao_clientes, ArgsPrevisaoNegocio,
+                   'PREVISÃO de crescimento da base de clientes: novos clientes previstos e crescimento %.'),
     ]
 
 

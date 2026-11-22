@@ -164,6 +164,44 @@ def test_segundos_ate_a_proxima_execucao():
     assert motor.segundos_ate(3, agora.replace(hour=4)) == 22.5 * 3600  # 04:30 → 03:00 do dia seguinte
 
 
+def test_assistente_responde_sobre_previsoes(client, loja, historico, modelo):
+    from langchain_core.messages import AIMessage
+    from tests.modelo_falso import chamar
+
+    m = modelo(chamar('previsao_negocio', horizonte='mes'), AIMessage('ok'))
+    client.post('/chat', headers=loja.dono.headers, json={'mensagem': 'quanto vou faturar?'})
+    assert 'ainda não foram calculadas' in m.saidas_ferramentas()[0]['situacao']
+
+    historico(loja)
+    motor.executar(loja.empresa['id'], 'manual')
+    m = modelo(chamar('previsao_negocio', horizonte='mes'),
+               chamar('previsao_lucro_produtos', horizonte='trimestre', ordem='mais_lucro'),
+               chamar('previsao_clientes', horizonte='ano'), AIMessage('ok'))
+    r = client.post('/chat', headers=loja.dono.headers, json={'mensagem': 'como vai ser o próximo mês?'}).json()
+    negocio, produtos, clientes = m.saidas_ferramentas()
+    assert r['ferramentas_usadas'] == ['previsao_negocio', 'previsao_lucro_produtos', 'previsao_clientes']
+    assert negocio['periodo'] == 'próximos 30 dias' and negocio['faturamento']['previsto'] > 0
+    assert len(negocio['faturamento']['faixa']) == 2 and 'ESTIMADOS' in negocio['obs'] and 'BRUTO' in negocio['obs']
+    assert produtos['produtos'][0]['produto'] == loja.produto['nome'] and produtos['produtos'][0]['markup_pct'] == 155.0
+    assert clientes['base_atual'] == 13 and clientes['crescimento_pct'] > 0
+
+    # Funcionário: as previsões são de gestão (a regra da API vale no chat).
+    m = modelo(chamar('previsao_negocio'), AIMessage('ok'))
+    client.post('/chat', headers=loja.func.headers, json={'mensagem': 'quanto vamos faturar?'})
+    assert 'erro' in m.saidas_ferramentas()[0]
+
+
+@pytest.mark.skipif(__import__('os').environ.get('OLLAMA_TESTE') != '1', reason='defina OLLAMA_TESTE=1 para usar o Ollama real')
+def test_integracao_ollama_previsoes(client, loja, historico):
+    historico(loja)
+    motor.executar(loja.empresa['id'], 'manual')
+    r = client.post('/chat', headers=loja.dono.headers,
+                    json={'mensagem': 'Quanto devo faturar e lucrar nos próximos 30 dias?'}).json()
+    print(f"\n  ferramentas: {r['ferramentas_usadas']}\n  resposta: {r['resposta']}")
+    assert 'previsao_negocio' in r['ferramentas_usadas']
+    assert 'R$' in r['resposta']
+
+
 def test_relatorio_de_previsoes_json_e_excel(client, loja, historico):
     from io import BytesIO
     assert client.get('/relatorios/previsoes', headers=loja.dono.headers).status_code == 404  # ainda não calculado

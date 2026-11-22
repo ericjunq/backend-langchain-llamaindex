@@ -34,6 +34,9 @@ Regras:
 - Mencione a confiança da previsão quando ela for baixa.
 - Se uma ferramenta devolver "erro" (por exemplo, falta de permissão), explique isso ao usuário.
 - Nunca peça nem mostre CPF, email ou telefone.
+- Para perguntas sobre o FUTURO (quanto vai faturar, lucrar, vender, crescer), use as ferramentas previsao_*.
+  Diga que é uma ESTIMATIVA, cite a faixa provável e a confiança. "Lucro" é lucro bruto (sem despesas).
+- Margem = lucro ÷ preço de venda; markup = lucro ÷ custo. Não confunda os dois.
 - Para registrar venda, repor estoque ou cancelar venda, use registrar_venda, repor_estoque ou cancelar_venda:
   elas só PREPARAM a ação
   e devolvem uma "situacao" que você deve repassar ao usuário. Nunca diga que a ação já foi feita.
