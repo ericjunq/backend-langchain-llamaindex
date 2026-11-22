@@ -1,10 +1,10 @@
 # Frontend Angular — Gestão Comercial
 
 Frontend do sistema de gestão (empresas, estoque, vendas, relatórios, previsões e assistente com IA).
-A API fica em `../backend-langchain-llamaindex` (FastAPI, `/api/v1`).
+A API fica em `../backend` (FastAPI, `/api/v1`), no mesmo repositório.
 
-**Contexto, decisões e a trilha de ideias do projeto inteiro ficam no backend:**
-`../backend-langchain-llamaindex/CHECKLIST.md` e `../backend-langchain-llamaindex/CLAUDE.md`.
+**Contexto, decisões e a trilha de ideias do projeto inteiro ficam na raiz:**
+`../CHECKLIST.md` e `../CLAUDE.md`.
 Leia os dois antes de começar. As regras abaixo complementam as de lá; as boas práticas de Angular
 estão em `.claude/CLAUDE.md`.
 
@@ -24,7 +24,7 @@ Angular 21 (standalone, signals, zoneless, OnPush), Tailwind CSS 4 (design próp
    - histórico do chat só em memória, apagado no logout;
    - fontes e assets locais (nada de Google Fonts/CDNs que recebam o IP do usuário);
    - mostrar só o necessário (ex.: CPF mascarado).
-3. **Trilha de ideias:** registrar ideias, decisões e o "onde paramos" no CHECKLIST do backend.
+3. **Trilha de ideias:** registrar ideias, decisões e o "onde paramos" no `CHECKLIST.md` da raiz.
 
 ## Regras de trabalho
 
