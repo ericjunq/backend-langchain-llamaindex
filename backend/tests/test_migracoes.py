@@ -97,3 +97,13 @@ def test_nome_fora_do_padrao(tmp_path):
     (tmp_path / '001_sem_v.sql').write_text('SELECT 1;', encoding='utf-8')
     with pytest.raises(migracoes.ErroMigracao, match='fora do padrão'):
         migracoes.listar(tmp_path)
+
+
+def test_sql_com_porcentagem(banco_temporario, tmp_path):
+    """'%' em comentário ou texto não pode ser tratado como parâmetro do driver."""
+    engine = banco_temporario('mig')
+    (tmp_path / 'V001__pct.sql').write_text(
+        "-- faixa de 80% de confiança\nCREATE TABLE t (rotulo TEXT);\nINSERT INTO t VALUES ('100%');", encoding='utf-8')
+    assert migracoes.aplicar(engine, tmp_path) == ['V001__pct']
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql('SELECT rotulo FROM t').scalar() == '100%'

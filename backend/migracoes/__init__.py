@@ -88,13 +88,17 @@ def aplicar(engine: Engine, pasta: Path = PASTA) -> list[str]:
                                            'Não edite migrações aplicadas: crie uma nova.')
                     continue
                 try:
-                    conn.exec_driver_sql(migracao.sql)
+                    # Cursor do driver SEM parâmetros: assim um '%' no SQL (comentário, texto) não vira
+                    # marcador de parâmetro. Mesma transação da conexão (o commit abaixo vale para os dois).
+                    with conn.connection.dbapi_connection.cursor() as cursor:
+                        cursor.execute(migracao.sql)
                     conn.exec_driver_sql(
                         'INSERT INTO schema_versao (versao, nome, checksum) VALUES (%s, %s, %s)',
                         (migracao.versao, migracao.nome, migracao.checksum))
                     conn.commit()
                 except Exception as e:
                     conn.rollback()
+                    conn.connection.dbapi_connection.rollback()  # o cursor do driver abriu a transação por fora
                     raise ErroMigracao(f'Falha ao aplicar {migracao.nome}: {e}') from e
                 aplicadas_agora.append(migracao.nome)
         finally:
