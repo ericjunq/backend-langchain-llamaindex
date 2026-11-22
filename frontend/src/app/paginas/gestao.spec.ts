@@ -9,7 +9,7 @@ import { Avisos } from '../compartilhado/avisos';
 import { Sessao } from '../core/sessao';
 import { provedoresHttp, ticks, usuarioDeTeste } from '../../testes/apoio';
 import { Auditoria } from './auditoria/auditoria';
-import { Previsoes } from './previsoes/previsoes';
+import { AbaReposicao } from './previsoes/aba-reposicao';
 import { Relatorios } from './relatorios/relatorios';
 
 registerLocaleData(localePt);
@@ -87,10 +87,10 @@ describe('Relatórios, previsões e auditoria', () => {
     });
   });
 
-  describe('Previsões', () => {
+  describe('Previsões: reposição', () => {
     it('mostra a reposição por necessidade com gasto ESTIMADO e abre a previsão do produto', async () => {
       TestBed.inject(Sessao).usuario.set(usuarioDeTeste());
-      const fixture = TestBed.createComponent(Previsoes);
+      const fixture = TestBed.createComponent(AbaReposicao);
       TestBed.tick();
       const req = http.expectOne((r) => r.url === '/api/v1/previsoes/reposicao');
       expect([req.request.params.get('prazo_entrega'), req.request.params.get('apenas_necessarios')]).toEqual(['7', 'true']);

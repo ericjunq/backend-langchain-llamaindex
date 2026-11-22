@@ -1,196 +1,170 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Dialogo } from '../../compartilhado/dialogo';
-import { GraficoBarras, PontoGrafico } from '../../compartilhado/grafico-barras';
+import { DatePipe } from '@angular/common';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, computed, effect, inject, input, signal, untracked,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { Download, RefreshCw } from 'lucide';
+import { Avisos } from '../../compartilhado/avisos';
+import { baixarArquivo } from '../../compartilhado/download';
+import { Icone } from '../../compartilhado/icone';
 import { API } from '../../core/api';
 import { mensagemDeErro } from '../../core/erros';
+import { AbaClientesPrevistos } from './aba-clientes-previstos';
+import { AbaProdutosPrevistos } from './aba-produtos-previstos';
+import { AbaReposicao } from './aba-reposicao';
+import { AbaVisaoGeral } from './aba-visao-geral';
+import { EstadoPrevisoes, HORIZONTES, Horizonte } from './previsoes.modelo';
 
-type Necessidade = 'comprar_agora' | 'em_breve' | 'ok';
-type Confianca = 'baixa' | 'media' | 'alta';
-
-interface ItemReposicao {
-  produto_id: number;
-  produto: string;
-  codigo: string;
-  estoque_atual: number;
-  estoque_min: number;
-  demanda_prevista: number;
-  quantidade_sugerida: number;
-  custo_estimado: number;
-  data_ruptura_estimada: string | null;
-  necessidade: Necessidade;
-  confianca: Confianca;
-}
-
-interface Reposicao {
-  resumo: { produtos_analisados: number; por_necessidade: Record<Necessidade, number>; gasto_estimado_reposicao: number };
-  itens: ItemReposicao[];
-}
-
-interface PrevisaoProduto {
-  produto: string;
-  estoque_atual: number;
-  horizonte_dias: number;
-  demanda_prevista: number;
-  intervalo_80: { minimo: number; maximo: number };
-  media_diaria_prevista: number;
-  tendencia_pct: number | null;
-  data_ruptura_estimada: string | null;
-  dias_ate_ruptura: number | null;
-  historico_dias: number;
-  confianca: Confianca;
-  previsao_diaria: { data: string; quantidade: number }[];
-}
-
-const NIVEIS: { chave: Necessidade; rotulo: string; cor: string }[] = [
-  { chave: 'comprar_agora', rotulo: 'Comprar agora', cor: 'bg-perigo/10 text-perigo' },
-  { chave: 'em_breve', rotulo: 'Em breve', cor: 'bg-alerta/15 text-texto' },
-  { chave: 'ok', rotulo: 'Ok', cor: 'bg-sucesso/10 text-sucesso' },
+type Aba = 'visao' | 'produtos' | 'clientes' | 'reposicao';
+const ABAS: { valor: Aba; rotulo: string }[] = [
+  { valor: 'visao', rotulo: 'Visão geral' },
+  { valor: 'produtos', rotulo: 'Produtos' },
+  { valor: 'clientes', rotulo: 'Clientes' },
+  { valor: 'reposicao', rotulo: 'Reposição' },
 ];
-const ROTULO_CONFIANCA: Record<Confianca, string> = { baixa: 'baixa', media: 'média', alta: 'alta' };
-const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-/** Previsões estatísticas (sem IA generativa). Valores em dinheiro são ESTIMATIVAS (preço de compra atual). */
+/**
+ * Previsões com machine learning (calculadas de madrugada ou pelo botão "Recalcular") + reposição.
+ * Aba e horizonte ficam na URL (sem dado pessoal). Valores em dinheiro são ESTIMATIVAS.
+ */
 @Component({
   selector: 'app-previsoes',
-  imports: [CurrencyPipe, DatePipe, FormsModule, Dialogo, GraficoBarras],
+  imports: [DatePipe, Icone, AbaVisaoGeral, AbaProdutosPrevistos, AbaClientesPrevistos, AbaReposicao],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="text-2xl font-semibold tracking-tight">Previsões</h1>
-    <p class="mt-1 text-sm text-texto-suave">O que comprar e quando, com base no ritmo de vendas dos últimos 90 dias.</p>
-
-    <form class="mt-6 flex flex-wrap items-end gap-3" (ngSubmit)="aplicar()">
-      <div class="w-40">
-        <label for="prazo" class="rotulo">Prazo de entrega (dias)</label>
-        <input id="prazo" name="prazo" type="number" min="0" max="90" class="campo" [ngModel]="prazoDigitado()" (ngModelChange)="prazoDigitado.set(+$event)" />
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Previsões</h1>
+        <p class="mt-1 text-sm text-texto-suave" aria-live="polite">
+          @if (calculando()) { Calculando as previsões… isso pode levar alguns instantes. }
+          @else if (estado.value()?.gerada_em; as gerada) { Atualizadas em {{ gerada | date: 'dd/MM/yyyy HH:mm' }} · recalculadas toda madrugada }
+          @else if (estado.value()) { Ainda não calculadas. }
+        </p>
       </div>
-      <div class="w-44">
-        <label for="cobertura" class="rotulo">Comprar para (dias)</label>
-        <input id="cobertura" name="cobertura" type="number" min="1" max="180" class="campo" [ngModel]="coberturaDigitada()" (ngModelChange)="coberturaDigitada.set(+$event)" />
-      </div>
-      <button type="submit" class="botao-secundario">Recalcular</button>
-      <label class="flex items-center gap-2 py-2 text-sm">
-        <input type="checkbox" name="todos" class="size-4 accent-marca-600" [ngModel]="mostrarTodos()" (ngModelChange)="mostrarTodos.set($event)" />
-        Mostrar também os que não precisam de compra
-      </label>
-    </form>
-
-    @if (reposicao.error()) {
-      <div class="alerta-erro mt-6 flex items-center justify-between gap-3" role="alert">
-        <span>{{ erro() }}</span>
-        <button type="button" class="botao-secundario" (click)="reposicao.reload()">Tentar novamente</button>
-      </div>
-    } @else if (reposicao.value(); as r) {
-      <section class="mt-6 flex flex-wrap items-center gap-3" aria-label="Resumo da reposição">
-        @for (n of niveis; track n.chave) {
-          <span class="rounded-full px-3 py-1 text-sm font-medium" [class]="n.cor">{{ r.resumo.por_necessidade[n.chave] }} {{ n.rotulo.toLowerCase() }}</span>
+      <div class="flex flex-wrap gap-2">
+        @if (abaAtual() !== 'reposicao') {
+          <label for="horizonte" class="sr-only">Horizonte da previsão</label>
+          <select id="horizonte" class="campo w-48" [value]="horizonteAtual()" (change)="navegar({ horizonte: $any($event.target).value })">
+            @for (h of horizontes; track h.valor) { <option [value]="h.valor">{{ h.rotulo }}</option> }
+          </select>
+          <button type="button" class="botao-secundario" [disabled]="exportando()" (click)="exportar()">
+            <app-icone [icone]="iconeBaixar" [tamanho]="16" /> {{ exportando() ? 'Gerando…' : 'Exportar Excel' }}
+          </button>
         }
-        <span class="text-sm text-texto-suave">Gasto estimado para reposição:
-          <strong class="text-texto">{{ r.resumo.gasto_estimado_reposicao | currency: 'BRL' }}</strong> (pelo preço de compra atual)</span>
-      </section>
-
-      <div class="cartao mt-4 overflow-x-auto">
-        @if (r.itens.length) {
-          <table class="w-full min-w-[640px] text-left text-sm">
-            <thead class="border-b border-borda bg-fundo text-xs text-texto-suave uppercase">
-              <tr>
-                <th scope="col" class="px-4 py-3 font-medium">Produto</th>
-                <th scope="col" class="px-4 py-3 font-medium">Necessidade</th>
-                <th scope="col" class="px-4 py-3 text-right font-medium">Estoque</th>
-                <th scope="col" class="px-4 py-3 text-right font-medium">Comprar</th>
-                <th scope="col" class="px-4 py-3 font-medium">Acaba em</th>
-                <th scope="col" class="px-4 py-3 font-medium">Confiança</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-borda">
-              @for (item of r.itens; track item.produto_id) {
-                <tr>
-                  <td class="px-4 py-3">
-                    <button type="button" class="link text-left" (click)="produtoAberto.set(item.produto_id)">{{ item.produto }}</button>
-                    <p class="font-mono text-xs text-texto-suave">{{ item.codigo }}</p>
-                  </td>
-                  <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="cor(item.necessidade)">{{ rotulo(item.necessidade) }}</span></td>
-                  <td class="px-4 py-3 text-right">{{ item.estoque_atual }} <span class="text-xs text-texto-suave">/ mín. {{ item.estoque_min }}</span></td>
-                  <td class="px-4 py-3 text-right font-medium">{{ item.quantidade_sugerida }}
-                    <p class="text-xs font-normal text-texto-suave">≈ {{ item.custo_estimado | currency: 'BRL' }}</p></td>
-                  <td class="px-4 py-3">{{ item.data_ruptura_estimada ? (item.data_ruptura_estimada | date: 'dd/MM') : 'sem previsão' }}</td>
-                  <td class="px-4 py-3" [class.text-alerta]="item.confianca === 'baixa'">{{ confianca(item.confianca) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <p class="px-4 py-12 text-center text-sm text-texto-suave">Nenhum produto precisa de compra com esses prazos.</p>
-        }
+        <button type="button" class="botao-secundario" [disabled]="calculando() || pedindo()" (click)="recalcular()">
+          <app-icone [icone]="iconeRecalcular" [tamanho]="16" [class.animate-spin]="calculando()" /> Recalcular
+        </button>
       </div>
-      <p class="mt-3 text-xs text-texto-suave">Confiança baixa = pouco histórico de vendas: use a sugestão com cautela.</p>
-    } @else {
-      <p class="mt-6 text-sm text-texto-suave">Calculando…</p>
+    </div>
+
+    @if (estado.value()?.ultima_execucao?.status === 'erro' && !calculando()) {
+      <p class="alerta-erro mt-4" role="alert">O último cálculo falhou. As previsões mostradas são as anteriores; tente recalcular.</p>
     }
 
-    <app-dialogo [aberto]="produtoAberto() !== null" [titulo]="'Previsão: ' + (previsao.value()?.produto ?? '…')" (fechar)="produtoAberto.set(null)">
-      @if (previsao.error()) {
-        <p class="alerta-erro" role="alert">{{ erroPrevisao() }}</p>
-      } @else if (previsao.value(); as p) {
-        <p class="text-sm text-texto-suave">Próximos {{ p.horizonte_dias }} dias · confiança {{ confianca(p.confianca) }} ({{ p.historico_dias }} dias de histórico)</p>
-        <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div><dt class="text-texto-suave">Demanda prevista</dt><dd class="text-lg font-semibold">{{ p.demanda_prevista }} un.</dd>
-            <dd class="text-xs text-texto-suave">provável entre {{ p.intervalo_80.minimo }} e {{ p.intervalo_80.maximo }}</dd></div>
-          <div><dt class="text-texto-suave">Estoque atual</dt><dd class="text-lg font-semibold">{{ p.estoque_atual }} un.</dd>
-            <dd class="text-xs text-texto-suave">{{ p.data_ruptura_estimada ? 'acaba por volta de ' + (p.data_ruptura_estimada | date: 'dd/MM') : 'sem previsão de acabar' }}</dd></div>
-          <div><dt class="text-texto-suave">Média por dia</dt><dd>{{ p.media_diaria_prevista }} un.</dd></div>
-          <div><dt class="text-texto-suave">Tendência</dt><dd>{{ p.tendencia_pct === null ? '—' : (p.tendencia_pct > 0 ? '+' : '') + p.tendencia_pct + '% nas últimas 4 semanas' }}</dd></div>
-        </dl>
-        <div class="mt-4">
-          <app-grafico-barras [pontos]="pontosPrevisao()" legenda="Unidades previstas por dia" vazio="Sem demanda prevista" />
-        </div>
-        <div class="mt-6 flex justify-end"><button type="button" class="botao-primario" (click)="produtoAberto.set(null)">Fechar</button></div>
-      } @else {
-        <p class="text-sm text-texto-suave">Calculando…</p>
+    <div class="mt-6 flex gap-1 overflow-x-auto border-b border-borda" role="tablist" aria-label="Tipo de previsão">
+      @for (a of abas; track a.valor) {
+        <button type="button" role="tab" [attr.aria-selected]="abaAtual() === a.valor"
+                class="-mb-px border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap"
+                [class]="abaAtual() === a.valor ? 'border-marca-600 text-marca-700' : 'border-transparent text-texto-suave hover:text-texto'"
+                (click)="navegar({ aba: a.valor })">{{ a.rotulo }}</button>
       }
-    </app-dialogo>
+    </div>
+
+    <div class="mt-6" role="tabpanel">
+      @switch (abaAtual()) {
+        @case ('visao') { <app-aba-visao-geral [horizonte]="horizonteAtual()" [versao]="versao()" /> }
+        @case ('produtos') { <app-aba-produtos-previstos [horizonte]="horizonteAtual()" [versao]="versao()" /> }
+        @case ('clientes') { <app-aba-clientes-previstos [horizonte]="horizonteAtual()" [versao]="versao()" /> }
+        @case ('reposicao') { <app-aba-reposicao /> }
+      }
+    </div>
   `,
 })
 export class Previsoes {
-  protected readonly niveis = NIVEIS;
-  protected readonly prazoDigitado = signal(7);
-  protected readonly coberturaDigitada = signal(30);
-  private readonly parametros = signal({ prazo: 7, cobertura: 30 });
-  protected readonly mostrarTodos = signal(false);
+  readonly aba = input<string>();
+  readonly horizonte = input<string>();
 
-  protected readonly reposicao = httpResource<Reposicao>(() => ({
-    url: `${API}/previsoes/reposicao`,
-    params: { prazo_entrega: this.parametros().prazo, dias_cobertura: this.parametros().cobertura, apenas_necessarios: !this.mostrarTodos() },
-  }));
-  protected readonly erro = computed(() => mensagemDeErro(this.reposicao.error(), 'Não foi possível calcular a reposição.'));
+  private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly documento = inject(DOCUMENT);
+  private readonly avisos = inject(Avisos);
 
-  protected readonly produtoAberto = signal<number | null>(null);
-  protected readonly previsao = httpResource<PrevisaoProduto>(() =>
-    this.produtoAberto() !== null ? { url: `${API}/previsoes/produtos/${this.produtoAberto()}`, params: { dias: 30 } } : undefined);
-  protected readonly erroPrevisao = computed(() => mensagemDeErro(this.previsao.error(), 'Não foi possível calcular a previsão.'));
-  protected readonly pontosPrevisao = computed<PontoGrafico[]>(() => (this.previsao.value()?.previsao_diaria ?? []).map((d) => ({
-    rotulo: diaMes(d.data), valor: d.quantidade, descricao: `${diaMes(d.data)}: ${d.quantidade} un. previstas`,
-  })));
+  protected readonly abas = ABAS;
+  protected readonly horizontes = HORIZONTES;
+  protected readonly iconeBaixar = Download;
+  protected readonly iconeRecalcular = RefreshCw;
 
-  protected aplicar(): void {
-    const prazo = Math.min(90, Math.max(0, Math.floor(this.prazoDigitado()) || 0));
-    const cobertura = Math.min(180, Math.max(1, Math.floor(this.coberturaDigitada()) || 1));
-    this.prazoDigitado.set(prazo);
-    this.coberturaDigitada.set(cobertura);
-    this.parametros.set({ prazo, cobertura });
+  protected readonly abaAtual = computed<Aba>(() => ABAS.find((a) => a.valor === this.aba())?.valor ?? 'visao');
+  protected readonly horizonteAtual = computed<Horizonte>(() => HORIZONTES.find((h) => h.valor === this.horizonte())?.valor ?? 'mes');
+
+  /** Sobe a cada recálculo concluído: as abas buscam os dados de novo. */
+  protected readonly versao = signal(0);
+  protected readonly pedindo = signal(false);
+  protected readonly exportando = signal(false);
+
+  protected readonly estado = httpResource<EstadoPrevisoes>(() => `${API}/previsoes/estado`);
+  protected readonly calculando = computed(() => this.estado.value()?.ultima_execucao?.status === 'rodando');
+
+  /** Intervalo entre as consultas ao estado enquanto calcula (1 consulta leve por vez). */
+  intervaloMs = 3000;
+  private acompanhando = false;
+  private temporizador?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizador));
+    effect(() => {
+      const status = this.estado.value()?.ultima_execucao?.status;
+      untracked(() => this.acompanhar(status));
+    });
   }
 
-  protected rotulo(n: Necessidade): string {
-    return NIVEIS.find((x) => x.chave === n)?.rotulo ?? n;
+  private acompanhar(status: string | undefined): void {
+    clearTimeout(this.temporizador);
+    if (status === 'rodando') {
+      this.acompanhando = true;
+      this.temporizador = setTimeout(() => this.estado.reload(), this.intervaloMs);
+    } else if (this.acompanhando && status) {
+      this.acompanhando = false;
+      if (status === 'ok') {
+        this.versao.update((v) => v + 1);
+        this.avisos.mostrar('Previsões atualizadas.');
+      } else {
+        this.avisos.mostrar('Não foi possível calcular as previsões.', 'erro');
+      }
+    }
   }
 
-  protected cor(n: Necessidade): string {
-    return NIVEIS.find((x) => x.chave === n)?.cor ?? '';
+  protected navegar(params: Record<string, string | null>): void {
+    void this.router.navigate([], { queryParams: params, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  protected confianca(c: Confianca): string {
-    return ROTULO_CONFIANCA[c];
+  protected async recalcular(): Promise<void> {
+    this.pedindo.set(true);
+    try {
+      await firstValueFrom(this.http.post(`${API}/previsoes/recalcular`, null));
+      this.estado.reload();
+    } catch (e) {
+      // 409 (já calculando) e 429 (calculou há pouco): a API explica; mostramos a mensagem dela.
+      const detalhe = e instanceof HttpErrorResponse && typeof e.error?.detail === 'string' ? e.error.detail : null;
+      this.avisos.mostrar(detalhe ?? mensagemDeErro(e, 'Não foi possível recalcular.'), 'erro');
+      if (e instanceof HttpErrorResponse && e.status === 409) this.estado.reload();
+    } finally {
+      this.pedindo.set(false);
+    }
+  }
+
+  protected async exportar(): Promise<void> {
+    this.exportando.set(true);
+    try {
+      const nome = await baixarArquivo(this.http, this.documento, `${API}/relatorios/previsoes/exportar`,
+        { horizonte: this.horizonteAtual() }, `relatorio_previsoes_${this.horizonteAtual()}.xlsx`);
+      this.avisos.mostrar(`Relatório baixado: ${nome}`);
+    } catch (e) {
+      this.avisos.mostrar(mensagemDeErro(e, 'Não foi possível exportar.'), 'erro');
+    } finally {
+      this.exportando.set(false);
+    }
   }
 }
