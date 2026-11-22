@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # Cookie da sessão (refresh token): Secure exige HTTPS (localhost é exceção nos navegadores).
     # Só desligar em testes automatizados.
     cookie_secure: bool = True
+    # Previsões com ML: recalculadas todo dia nesta hora (fuso da empresa); False desliga a agenda
+    previsoes_hora: int = 3
+    previsoes_automaticas: bool = True
     # Limite de login: falhas por (IP + email) dentro da janela → 429
     login_max_falhas: int = 5
     login_janela_minutos: int = 15

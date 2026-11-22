@@ -9,3 +9,4 @@ from .convite_funcionario import Convite
 from .refresh_token import RefreshToken
 from .acao_pendente import AcaoPendente
 from .auditoria_model import Auditoria
+from .previsao_model import Previsao, ExecucaoPrevisao

@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,7 +10,7 @@ from migracoes import aplicar as aplicar_migracoes
 from security.settings import settings
 from utils.versao_api import API_V1
 import models  # registra todos os models no Base
-from models import RefreshToken, Convite, AcaoPendente
+from models import RefreshToken, Convite, AcaoPendente, ExecucaoPrevisao
 from routers.auth_routers import auth_router
 from routers.usuario_routers import usuario_router, convite_router
 from routers.cliente_routers import cliente_router
@@ -33,6 +33,8 @@ def limpar_dados_expirados() -> None:
         db.query(Convite).filter(Convite.expires_at < agora).delete(synchronize_session=False)
         db.query(AcaoPendente).filter(AcaoPendente.expires_at < agora).delete(synchronize_session=False)
         auditoria.limpar_vencidos(db, settings.auditoria_retencao_acesso_dias, settings.auditoria_retencao_demais_dias)
+        # Histórico de cálculos de previsão: 90 dias bastam (as previsões em si são substituídas a cada cálculo).
+        db.query(ExecucaoPrevisao).filter(ExecucaoPrevisao.iniciada_em < agora - timedelta(days=90)).delete(synchronize_session=False)
         db.commit()
 
 log = logging.getLogger('limpeza')
@@ -48,15 +50,30 @@ async def rotina_limpeza(intervalo_horas: float) -> None:
         except Exception:
             log.exception('Falha na limpeza agendada de dados expirados')
 
+async def rotina_previsoes(hora: int) -> None:
+    """Recalcula as previsões de todas as empresas todo dia às `hora`:00 (fuso da empresa).
+    Numa thread do pool; a trava no banco evita que vários servidores rodem ao mesmo tempo."""
+    from previsao import motor
+    from utils.data_filter import agora_local
+    while True:
+        await asyncio.sleep(motor.segundos_ate(hora, agora_local()))
+        try:
+            await run_in_threadpool(motor.executar_todas)
+        except Exception:
+            log.exception('Falha na rotina de previsões')
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Estrutura do banco: migrações SQL versionadas (pasta migracoes/), não create_all.
     if settings.migracoes_automaticas:
         aplicar_migracoes(engine)
     limpar_dados_expirados()
-    tarefa = asyncio.create_task(rotina_limpeza(settings.limpeza_intervalo_horas))
+    tarefas = [asyncio.create_task(rotina_limpeza(settings.limpeza_intervalo_horas))]
+    if settings.previsoes_automaticas:
+        tarefas.append(asyncio.create_task(rotina_previsoes(settings.previsoes_hora)))
     yield
-    tarefa.cancel()
+    for tarefa in tarefas:
+        tarefa.cancel()
 
 app = FastAPI(title='Gestão Comercial API', lifespan=lifespan)
 

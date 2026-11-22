@@ -51,9 +51,10 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-21**: **monorepo nesta mesma pasta/repositório** (pedido do usuário: manter o chat e o vínculo com o GitHub): backend movido para `backend/` com `git mv` (histórico preservado, **sem push forçado**) e frontend trazido para `frontend/` com o histórico completo. CLAUDE.md geral e CHECKLIST na raiz; `frontend/CLAUDE.md` com as regras do Angular.
 - **2026-11-21**: **novo ciclo: previsões com machine learning** (pedido do usuário). Plano aprovado em 5 etapas:
   - **P1** filtros de tempo (+ semana e trimestre; datas específicas já existem) e **lucro bruto, margem % e markup % por produto** (desconto da venda rateado entre os itens). ✅ 2026-11-21
-  - **P2** motor de previsão: faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes; horizontes semana/mês/trimestre/semestre/ano; modelos concorrendo por backtest (método atual, Holt-Winters, gradient boosting global com feriados BR); erro médio exibido; cálculo de madrugada + botão "recalcular agora"; resultados guardados em tabela.
+  - **P2** ✅ 2026-11-21 motor de previsão: faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes; horizontes semana/mês/trimestre/semestre/ano; modelos concorrendo por backtest (método atual, Holt-Winters, gradient boosting global com feriados BR); erro médio exibido; cálculo de madrugada + botão "recalcular agora"; resultados guardados em tabela.
   - **P3** relatório de previsões (tela + Excel). **P4** ferramentas do assistente para previsões. **P5** frontend (abas em Previsões, gráfico de linha com faixa provável em SVG próprio).
 - **2026-11-21**: **P1 pronta**: períodos `semana` e `trimestre` (e "este mês" agora começa à meia-noite no fuso da empresa, não em UTC); relatório de produtos com faturamento líquido (desconto rateado), lucro bruto, margem % e markup % por produto e no resumo, e margem/markup pelos preços do cadastro (tabela do Excel, lista e formulário de produtos). 149 testes no backend, 86 no frontend.
+- **2026-11-21**: **P2 pronta** (backend): pasta `backend/previsao/` (séries, modelos, motor), `V004` (tabelas `previsoes` e `previsoes_execucoes`), agenda às 03:00 + recalcular em segundo plano, rotas de resumo/produtos/clientes/estado. 162 testes. Achado no caminho: o executor de migrações quebrava com `%` no SQL (corrigido).
 - **Próximos passos depois desse ciclo:** testar tudo no navegador com o usuário; teste ponta a ponta no navegador (Playwright); pendências de backend; preparação para produção.
 
 ## 🗺️ Mapa de rotas (REST)
@@ -68,7 +69,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 | Clientes | `POST /clientes` · `GET /clientes?usuario_id=&periodo=` · `POST /clientes/busca` (nome/email/cpf/telefone no corpo) · `GET/PATCH/DELETE /clientes/{id}` |
 | Produtos | `POST /produtos` · `GET /produtos?nome=&codigo_produto=&abaixo_estoque_min=&periodo=` · `GET/PATCH/DELETE /produtos/{id}` · `POST /produtos/{id}/reposicao` |
 | Vendas | `POST /vendas` · `GET /vendas?usuario_id=&cliente_id=&status=&forma_pagamento=&periodo=` · `GET /vendas/{id}` · `POST /vendas/{id}/cancelar` |
-| Previsões (dono e admin) | `GET /previsoes/produtos/{id}?dias=30` · `GET /previsoes/reposicao?prazo_entrega=7&dias_cobertura=30&apenas_necessarios=true` |
+| Previsões (dono e admin) | `GET /previsoes/produtos/{id}?dias=30` · `GET /previsoes/reposicao?prazo_entrega=7&dias_cobertura=30&apenas_necessarios=true` · **ML:** `GET /previsoes/resumo?horizonte=semana|mes|trimestre|semestre|ano` · `GET /previsoes/produtos?horizonte=` · `GET /previsoes/clientes?horizonte=` · `GET /previsoes/estado` · `POST /previsoes/recalcular` (202, 1× a cada 10 min) |
 | Assistente | `POST /chat` (`{"mensagem", "historico": [{"papel": "usuario"/"assistente", "conteudo"}]}` → `{"resposta", "ferramentas_usadas", "acoes_pendentes"}`) · `POST /chat/acoes/{id}/confirmar` · `DELETE /chat/acoes/{id}` (cancelar) |
 | Painel | `GET /painel` (minhas vendas hoje/mês e últimas; gestor vê também faturamento × mesmo período do mês anterior, vendas por dia em 30 dias, estoque abaixo do mínimo e reposição) |
 | Auditoria (só dono) | `GET /auditoria?categoria=&acao=&entidade=&entidade_id=&usuario_id=&origem=&periodo=` |
@@ -229,4 +230,13 @@ Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|seme
   - Bibliotecas: **scikit-learn, statsmodels, holidays**. Tudo roda no servidor; os modelos usam só números agregados (LGPD).
   - Previsões **calculadas de madrugada** e guardadas (telas e assistente leem pronto) + botão "recalcular agora".
   - Honestidade: com pouco histórico o ML não vence a estatística simples; o backtest escolhe e a tela mostra o erro e a confiança.
+- **2026-11-21**: P2 (motor de previsão). Decisões:
+  - **Séries diárias no fuso da empresa**, até 730 dias, a partir do primeiro dia com dados; produto só conta a partir de quando existe (antes é "sem dado", não zero).
+  - **Três modelos** (base v1, Holt-Winters amortecido com sazonalidade 7, gradient boosting por quantis 10/50/90 com calendário, feriados BR, tendência e nível de 28 dias defasado 28 dias — assim prevê 4 semanas sem precisar de valores futuros). **Backtest** nas últimas 28 dias (WAPE); empate → o mais simples. < 56 dias de histórico → base e confiança baixa.
+  - **Produtos: gradient boosting GLOBAL** (todos juntos aprendem padrões em comum; bom para itens com poucas vendas) contra o base; escolha única por empresa pelo WAPE somado. 300 produtos ≈ 2–3 s.
+  - **Faixa do total** = raiz da soma dos quadrados das meias-faixas diárias (somar as faixas exageraria).
+  - **Guardar pronto**: totais por horizonte (7/30/90/180/365) + curva diária das séries da empresa; a cada cálculo as linhas da empresa são substituídas numa transação (quem lê nunca vê metade). Produtos só totais (tabela não explode).
+  - Lucro e faturamento **por produto** = unidades previstas × preço e lucro unitário praticados nos últimos 90 dias (sem vendas recentes: preços do cadastro). Explicável e consistente com a P1.
+  - Agenda 03:00 com `pg_try_advisory_lock` (vários servidores não duplicam); recalcular manual em `BackgroundTasks` (responde 202), limite de 10 min, registrado na auditoria. Falha guarda só o tipo do erro (sem detalhe interno).
+  - Comparação "vs. período anterior" = os mesmos N dias que acabaram ontem.
 - **2026-11-18**: regra combinada: **um commit por alteração**, no formato `tipo: descrição` (feat, fix, refactor, test, docs, chore).
