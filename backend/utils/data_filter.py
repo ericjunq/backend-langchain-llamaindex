@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import HTTPException, Query
 from utils.enums import PeriodoEnum
@@ -16,15 +16,28 @@ def _com_fuso(data: Optional[datetime]) -> Optional[datetime]:
     return data
 
 def inicio_do_periodo(periodo: PeriodoEnum, agora: datetime) -> datetime:
-    base = agora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    """Início do período CORRENTE (semana começa na segunda), no fuso de `agora`."""
+    meia_noite = agora.replace(hour=0, minute=0, second=0, microsecond=0)
+    if periodo == PeriodoEnum.semana:
+        return meia_noite - timedelta(days=agora.weekday())
+    base = meia_noite.replace(day=1)
     if periodo == PeriodoEnum.mes:
         return base
+    if periodo == PeriodoEnum.trimestre:
+        return base.replace(month=(agora.month - 1) // 3 * 3 + 1)
     if periodo == PeriodoEnum.semestre:
         return base.replace(month=1 if agora.month <= 6 else 7)
     return base.replace(month=1)
 
+
+def agora_local() -> datetime:
+    """Agora no fuso da empresa: 'este mês' começa à meia-noite local, não à meia-noite UTC."""
+    from zoneinfo import ZoneInfo
+    from security.settings import settings
+    return datetime.now(ZoneInfo(settings.fuso_horario))
+
 def get_intervalo_data(
-    periodo: Optional[PeriodoEnum] = Query(None, description='Período corrente: mes, semestre ou ano'),
+    periodo: Optional[PeriodoEnum] = Query(None, description='Período corrente: semana, mes, trimestre, semestre ou ano'),
     data_inicial: Optional[datetime] = Query(None, description='Início do intervalo (ISO 8601)'),
     data_final: Optional[datetime] = Query(None, description='Fim do intervalo (ISO 8601); padrão: agora'),
 ) -> Optional[IntervaloData]:
@@ -35,7 +48,7 @@ def get_intervalo_data(
         raise HTTPException(status_code=400, detail='Use apenas um filtro de data por vez: período ou intervalo')
 
     if periodo:
-        return IntervaloData(inicio=inicio_do_periodo(periodo, datetime.now(timezone.utc)))
+        return IntervaloData(inicio=inicio_do_periodo(periodo, agora_local()))
 
     if data_inicial is None and data_final is None:
         return None

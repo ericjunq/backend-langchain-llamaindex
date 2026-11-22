@@ -43,11 +43,11 @@ from utils.lgpd import nome_curto  # noqa: E402  (reexportado: usado por outros 
 def _intervalo(periodo: Optional[str]) -> Optional[IntervaloData]:
     if not periodo:
         return None
-    from datetime import datetime, timezone
-    return IntervaloData(inicio=inicio_do_periodo(PeriodoEnum(periodo), datetime.now(timezone.utc)))
+    from utils.data_filter import agora_local
+    return IntervaloData(inicio=inicio_do_periodo(PeriodoEnum(periodo), agora_local()))
 
 
-Periodo = Optional[Literal['mes', 'semestre', 'ano']]
+Periodo = Optional[Literal['semana', 'mes', 'trimestre', 'semestre', 'ano']]
 
 # --- Produto e cliente por NOME (não por id) ---
 # No teste real, o qwen3:8b inventou um id em vez de buscar antes. As ferramentas recebem o nome
@@ -103,7 +103,7 @@ class ArgsReposicao(BaseModel):
     dias_cobertura: int = Field(30, ge=1, le=180, description='Por quantos dias a compra deve durar')
 
 class ArgsPeriodo(BaseModel):
-    periodo: Periodo = Field(None, description='mes, semestre ou ano corrente; vazio = todo o histórico')
+    periodo: Periodo = Field(None, description='semana, mes, trimestre, semestre ou ano corrente; vazio = todo o histórico')
 
 class ArgsUltimasVendas(BaseModel):
     quantidade: int = Field(5, ge=1, le=LIMITE)

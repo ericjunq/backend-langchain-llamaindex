@@ -9,7 +9,7 @@ import { Avisos } from '../../compartilhado/avisos';
 import { Icone } from '../../compartilhado/icone';
 import { API } from '../../core/api';
 import { mensagemDeErro } from '../../core/erros';
-import { EdicaoProduto, Produto, ProdutosApi, margem } from './produtos.api';
+import { EdicaoProduto, Produto, ProdutosApi, margem, markup } from './produtos.api';
 
 type Campo = 'nome' | 'descricao' | 'quantidade' | 'preco_compra' | 'preco_venda' | 'estoque_min';
 
@@ -67,8 +67,11 @@ type Campo = 'nome' | 'descricao' | 'quantidade' | 'preco_compra' | 'preco_venda
                    [attr.aria-invalid]="invalido('preco_venda')" />
           </div>
           <div>
-            <p class="rotulo">Margem</p>
-            <p class="py-2 text-sm" [class.text-perigo]="(margemAtual() ?? 0) < 0">{{ margemAtual() ?? '—' }}{{ margemAtual() !== null ? '%' : '' }}</p>
+            <p class="rotulo">Margem · Markup</p>
+            <p class="py-2 text-sm" [class.text-perigo]="(margemAtual() ?? 0) < 0"
+               title="Margem = lucro ÷ preço de venda · Markup = lucro ÷ custo">
+              {{ margemAtual() ?? '—' }}{{ margemAtual() !== null ? '%' : '' }} · {{ markupAtual() ?? '—' }}{{ markupAtual() !== null ? '%' : '' }}
+            </p>
           </div>
         </div>
 
@@ -128,6 +131,10 @@ export class FormularioProduto {
   protected readonly margemAtual = computed(() => {
     const v = this.valores();
     return margem({ preco_compra: String(v.preco_compra ?? 0), preco_venda: String(v.preco_venda ?? 0) });
+  });
+  protected readonly markupAtual = computed(() => {
+    const v = this.valores();
+    return markup({ preco_compra: String(v.preco_compra ?? 0), preco_venda: String(v.preco_venda ?? 0) });
   });
 
   protected readonly salvando = signal(false);

@@ -92,7 +92,7 @@ def test_listagem_ordenada_e_paginada(client, loja):
     assert [v['id'] for v in client.get('/vendas?limite=2&offset=1', headers=h).json()] == ids[::-1][1:]
     for periodo in ('mes', 'semestre', 'ano'):
         assert len(client.get(f'/vendas?periodo={periodo}', headers=h).json()) == 3
-    assert client.get('/vendas?periodo=semana', headers=h).status_code == 422
+    assert client.get('/vendas?periodo=decada', headers=h).status_code == 422
 
 
 def test_obter_venda_por_id(client, loja, outra_loja):

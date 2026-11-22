@@ -50,9 +50,10 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-20**: **F10 minha conta** pronta (editar dados, exportar JSON, sair de todos, anonimizar). **Frontend completo: todas as telas do menu funcionando.** 86 testes no frontend, 144 no backend.
 - **2026-11-21**: **monorepo nesta mesma pasta/repositório** (pedido do usuário: manter o chat e o vínculo com o GitHub): backend movido para `backend/` com `git mv` (histórico preservado, **sem push forçado**) e frontend trazido para `frontend/` com o histórico completo. CLAUDE.md geral e CHECKLIST na raiz; `frontend/CLAUDE.md` com as regras do Angular.
 - **2026-11-21**: **novo ciclo: previsões com machine learning** (pedido do usuário). Plano aprovado em 5 etapas:
-  - **P1** filtros de tempo (+ semana e trimestre; datas específicas já existem) e **lucro bruto, margem % e markup % por produto** (desconto da venda rateado entre os itens). ← em andamento
+  - **P1** filtros de tempo (+ semana e trimestre; datas específicas já existem) e **lucro bruto, margem % e markup % por produto** (desconto da venda rateado entre os itens). ✅ 2026-11-21
   - **P2** motor de previsão: faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes; horizontes semana/mês/trimestre/semestre/ano; modelos concorrendo por backtest (método atual, Holt-Winters, gradient boosting global com feriados BR); erro médio exibido; cálculo de madrugada + botão "recalcular agora"; resultados guardados em tabela.
   - **P3** relatório de previsões (tela + Excel). **P4** ferramentas do assistente para previsões. **P5** frontend (abas em Previsões, gráfico de linha com faixa provável em SVG próprio).
+- **2026-11-21**: **P1 pronta**: períodos `semana` e `trimestre` (e "este mês" agora começa à meia-noite no fuso da empresa, não em UTC); relatório de produtos com faturamento líquido (desconto rateado), lucro bruto, margem % e markup % por produto e no resumo, e margem/markup pelos preços do cadastro (tabela do Excel, lista e formulário de produtos). 149 testes no backend, 86 no frontend.
 - **Próximos passos depois desse ciclo:** testar tudo no navegador com o usuário; teste ponta a ponta no navegador (Playwright); pendências de backend; preparação para produção.
 
 ## 🗺️ Mapa de rotas (REST)
@@ -108,7 +109,7 @@ Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|seme
 - [x] Limite de login: 5 falhas em 15 min por (IP + email) → 429 com Retry-After
 - [ ] Limite de login está em memória (por processo): com vários workers/servidores, trocar por Redis; atrás de proxy, `uvicorn --proxy-headers`
 - [x] Relatório de produtos
-- [ ] Margem por produto usa o faturamento **bruto** (o desconto é da venda inteira, não de cada item). Se precisar: ratear o desconto entre os itens
+- [x] Lucro por produto com o **desconto rateado** entre os itens da venda (P1, 2026-11-21)
 - [ ] Empresa: desativar/excluir; transferência de dono
 - [ ] Busca de produto por nome usa `LIKE '%x%'` (não usa índice). Se o volume crescer: `pg_trgm`
 - [ ] Ollama: manter atualizado (`winget upgrade Ollama.Ollama`); **nunca expor a porta 11434** (sem `OLLAMA_HOST=0.0.0.0`). Em produção, rodar no mesmo servidor da API, preso ao localhost ou numa rede privada. A API do Ollama não tem autenticação (por projeto); as CVEs de 2026 (ex.: CVE-2026-7482 "Bleeding Llama") foram exploradas em servidores expostos

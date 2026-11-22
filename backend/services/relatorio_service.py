@@ -153,7 +153,12 @@ def exportar_relatorio_vendas(db: Session, usuario: Usuarios, intervalo: Optiona
 # ========================== Relatório de produtos ==========================
 
 COLUNAS_PRODUTOS = ['produto', 'codigo', 'ativo', 'estoque', 'estoque_min', 'preco_compra', 'preco_venda',
-                    'vendido', 'faturamento', 'custo', 'primeira_venda']
+                    'vendido', 'faturamento_bruto', 'descontos', 'custo', 'primeira_venda']
+
+
+def percentuais(lucro, base):
+    """lucro ÷ base × 100 (None quando a base é zero). Margem: base = faturamento; markup: base = custo."""
+    return (lucro / base * 100).where(base > 0).round(2)
 
 def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optional[IntervaloData]):
     """1 consulta: produtos ativos LEFT JOIN vendas concluídas do período (agregadas por produto).
@@ -166,6 +171,8 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
             ItemVendas.produto_id.label('produto_id'),
             func.sum(ItemVendas.quantidade).label('qtd'),
             func.sum(ItemVendas.subtotal).label('fat'),
+            # Desconto da venda rateado pelo peso de cada item no total (sem isso o lucro sai inflado).
+            func.sum(ItemVendas.subtotal * Vendas.desconto / func.nullif(Vendas.valor_total, 0)).label('desc'),
             func.sum(ItemVendas.custo_unitario * ItemVendas.quantidade).label('custo'),
             func.min(Vendas.created_at).label('primeira'),
         )
@@ -179,7 +186,7 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
         db.query(
             Produtos.nome, Produtos.codigo_produto, Produtos.ativo, Produtos.quantidade, Produtos.estoque_min,
             Produtos.preco_compra, Produtos.preco_venda,
-            func.coalesce(vendido.c.qtd, 0), func.coalesce(vendido.c.fat, 0),
+            func.coalesce(vendido.c.qtd, 0), func.coalesce(vendido.c.fat, 0), func.coalesce(vendido.c.desc, 0),
             func.coalesce(vendido.c.custo, 0), vendido.c.primeira,
         )
         .outerjoin(vendido, vendido.c.produto_id == Produtos.id)
@@ -189,7 +196,7 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
     )
 
     df = pd.DataFrame(linhas, columns=COLUNAS_PRODUTOS)
-    for col in ('preco_compra', 'preco_venda', 'faturamento', 'custo'):
+    for col in ('preco_compra', 'preco_venda', 'faturamento_bruto', 'descontos', 'custo'):
         df[col] = df[col].astype(float)
     for col in ('estoque', 'estoque_min', 'vendido'):
         df[col] = df[col].astype(int)
@@ -203,18 +210,26 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
     fim = intervalo.fim if intervalo and intervalo.fim else agora
     dias = max((fim - inicio).total_seconds() / 86400, 1.0) if inicio else None
 
-    df['margem'] = (df['faturamento'] - df['custo']).round(2)
-    df['margem_pct'] = (df['margem'] / df['faturamento'] * 100).where(df['faturamento'] > 0).round(2)
+    # Lucro BRUTO realizado: faturamento líquido (já sem o desconto rateado) − custo da época da venda.
+    df['faturamento'] = df['faturamento_bruto'] - df['descontos']
+    df['lucro_bruto'] = (df['faturamento'] - df['custo']).round(2)
+    df['margem_pct'] = percentuais(df['lucro_bruto'], df['faturamento'])   # lucro ÷ venda
+    df['markup_pct'] = percentuais(df['lucro_bruto'], df['custo'])         # lucro ÷ custo
+    # Pelos preços ATUAIS do cadastro (para formar preço, independe de ter vendido).
+    lucro_unitario = df['preco_venda'] - df['preco_compra']
+    df['margem_preco_pct'] = percentuais(lucro_unitario, df['preco_venda'])
+    df['markup_preco_pct'] = percentuais(lucro_unitario, df['preco_compra'])
     df['giro'] = (df['vendido'] / df['estoque']).where(df['estoque'] > 0).round(2)
     df['media_diaria'] = (df['vendido'] / dias).round(2) if dias else 0.0
     df['dias_estoque'] = (df['estoque'] / df['media_diaria']).where(df['media_diaria'] > 0).round(1)
     df['valor_parado'] = (df['estoque'] * df['preco_compra']).round(2)
-    df['faturamento'] = df['faturamento'].round(2)
-    df['custo'] = df['custo'].round(2)
+    for col in ('faturamento_bruto', 'descontos', 'faturamento', 'custo'):
+        df[col] = df[col].round(2)
 
     ativos = df[df['ativo']]
     com_venda = df[df['vendido'] > 0]
     faturamento, custo = float(df['faturamento'].sum()), float(df['custo'].sum())
+    lucro = faturamento - custo
 
     resumo = {
         'total_produtos': len(ativos),
@@ -223,10 +238,13 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
         'valor_estoque_custo': round(float((ativos['estoque'] * ativos['preco_compra']).sum()), 2),
         'valor_estoque_venda': round(float((ativos['estoque'] * ativos['preco_venda']).sum()), 2),
         'unidades_vendidas': int(df['vendido'].sum()),
-        'faturamento_bruto': round(faturamento, 2),  # antes do desconto da venda
+        'faturamento_bruto': round(float(df['faturamento_bruto'].sum()), 2),  # antes dos descontos
+        'descontos': round(float(df['descontos'].sum()), 2),
+        'faturamento': round(faturamento, 2),                                  # depois dos descontos
         'custo_vendido': round(custo, 2),
-        'margem': round(faturamento - custo, 2),
-        'margem_pct': round((faturamento - custo) / faturamento * 100, 2) if faturamento else None,
+        'lucro_bruto': round(lucro, 2),
+        'margem_pct': round(lucro / faturamento * 100, 2) if faturamento else None,
+        'markup_pct': round(lucro / custo * 100, 2) if custo else None,
         'produtos_sem_venda': int((ativos['vendido'] == 0).sum()),
         'dias_periodo': round(dias, 1) if dias else None,
     }
@@ -239,8 +257,8 @@ def _dados_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optiona
 
     secoes = {
         'mais_vendidos': _ranking(com_venda[['produto', 'vendido', 'faturamento']], 'vendido', True, TOP_N_PRODUTOS),
-        'maior_margem': _ranking(com_venda[['produto', 'margem', 'margem_pct']], 'margem', True, TOP_N_PRODUTOS),
-        'menor_margem': _ranking(com_venda[['produto', 'margem', 'margem_pct']], 'margem', False, TOP_N_PRODUTOS),
+        'maior_lucro': _ranking(com_venda[['produto', 'lucro_bruto', 'margem_pct', 'markup_pct']], 'lucro_bruto', True, TOP_N_PRODUTOS),
+        'menor_lucro': _ranking(com_venda[['produto', 'lucro_bruto', 'margem_pct', 'markup_pct']], 'lucro_bruto', False, TOP_N_PRODUTOS),
         'sem_venda': _ranking(ativos[ativos['vendido'] == 0][['produto', 'estoque', 'valor_parado']],
                               'valor_parado', True, TOP_N_PRODUTOS),
         'reposicao': _registros(reposicao),
@@ -262,6 +280,6 @@ def exportar_relatorio_produtos(db: Session, usuario: Usuarios, intervalo: Optio
         'Reposição': secoes['reposicao'],
         'Sem Venda': secoes['sem_venda'],
         'Mais Vendidos': secoes['mais_vendidos'],
-        'Maior Margem': secoes['maior_margem'],
-        'Menor Margem': secoes['menor_margem'],
+        'Maior Lucro': secoes['maior_lucro'],
+        'Menor Lucro': secoes['menor_lucro'],
     })

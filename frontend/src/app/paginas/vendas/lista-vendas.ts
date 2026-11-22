@@ -31,7 +31,9 @@ import { FORMAS_PAGAMENTO, Venda, rotuloPagamento } from './vendas.modelo';
         <label for="f-periodo" class="sr-only">Período</label>
         <select id="f-periodo" class="campo" [ngModel]="periodo() ?? ''" (ngModelChange)="filtrar({ periodo: $event || null })">
           <option value="">Todo o período</option>
+          <option value="semana">Esta semana</option>
           <option value="mes">Este mês</option>
+          <option value="trimestre">Este trimestre</option>
           <option value="semestre">Este semestre</option>
           <option value="ano">Este ano</option>
         </select>

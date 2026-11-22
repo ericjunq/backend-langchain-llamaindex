@@ -51,9 +51,18 @@ export class ProdutosApi {
   }
 }
 
-/** Margem sobre o preço de venda, em %. */
+const umaCasa = (n: number) => Math.round(n * 10) / 10;
+
+/** Margem: lucro ÷ preço de VENDA, em %. Ex.: compra 10, venda 25 → 60%. */
 export function margem(produto: Pick<Produto, 'preco_compra' | 'preco_venda'>): number | null {
   const venda = Number(produto.preco_venda);
   if (produto.preco_compra === undefined || !venda) return null;
-  return Math.round(((venda - Number(produto.preco_compra)) / venda) * 1000) / 10;
+  return umaCasa(((venda - Number(produto.preco_compra)) / venda) * 100);
+}
+
+/** Markup: lucro ÷ CUSTO, em %. Ex.: compra 10, venda 25 → 150%. */
+export function markup(produto: Pick<Produto, 'preco_compra' | 'preco_venda'>): number | null {
+  const custo = Number(produto.preco_compra);
+  if (produto.preco_compra === undefined || !custo) return null;
+  return umaCasa(((Number(produto.preco_venda) - custo) / custo) * 100);
 }

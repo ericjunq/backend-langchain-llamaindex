@@ -10,7 +10,9 @@ class CargosFuncionarios(str, Enum):
     funcionario = 'funcionario'
 
 class PeriodoEnum(str, Enum):
+    semana = "semana"
     mes = "mes"
+    trimestre = "trimestre"
     semestre = "semestre"
     ano = "ano"
 

@@ -22,7 +22,8 @@ interface RelatorioVendas {
 interface RelatorioProdutos {
   resumo: {
     total_produtos: number; abaixo_estoque_min: number; sem_estoque: number; valor_estoque_custo: number; valor_estoque_venda: number;
-    unidades_vendidas: number; faturamento_bruto: number; custo_vendido: number; margem: number; margem_pct: number | null; produtos_sem_venda: number;
+    unidades_vendidas: number; faturamento_bruto: number; descontos: number; faturamento: number; custo_vendido: number;
+    lucro_bruto: number; margem_pct: number | null; markup_pct: number | null; produtos_sem_venda: number;
   };
   reposicao: { produto: string; codigo: string; estoque: number; estoque_min: number; media_diaria: number; dias_estoque: number | null }[];
   [lista: string]: unknown;
@@ -33,6 +34,16 @@ const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 /** Monta um ranking a partir de uma lista da API. */
 function ranking(lista: unknown, rotulo: string, valor: string, formato: (v: number) => string): ItemRanking[] {
   return ((lista as Linha[]) ?? []).map((l) => ({ rotulo: String(l[rotulo] ?? '—'), valor: Number(l[valor] ?? 0), texto: formato(Number(l[valor] ?? 0)) }));
+}
+
+/** "R$ 62,00 · 60,8% / 155%" = lucro bruto · margem / markup. */
+function rankingLucro(lista: unknown): ItemRanking[] {
+  const pct = (v: unknown) => (v === null || v === undefined ? '—' : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
+  return ((lista as Linha[]) ?? []).map((l) => ({
+    rotulo: String(l['produto']),
+    valor: Number(l['lucro_bruto'] ?? 0),
+    texto: `${reais.format(Number(l['lucro_bruto'] ?? 0))} · ${pct(l['margem_pct'])} / ${pct(l['markup_pct'])}`,
+  }));
 }
 
 @Component({
@@ -46,7 +57,9 @@ function ranking(lista: unknown, rotulo: string, valor: string, formato: (v: num
         <label for="periodo" class="sr-only">Período</label>
         <select id="periodo" class="campo w-44" [value]="periodo() ?? ''" (change)="navegar({ periodo: $any($event.target).value || null })">
           <option value="">Todo o período</option>
+          <option value="semana">Esta semana</option>
           <option value="mes">Este mês</option>
+          <option value="trimestre">Este trimestre</option>
           <option value="semestre">Este semestre</option>
           <option value="ano">Este ano</option>
         </select>
@@ -95,19 +108,24 @@ function ranking(lista: unknown, rotulo: string, valor: string, formato: (v: num
       <section class="mt-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6" aria-label="Resumo de produtos">
         <div class="cartao p-4"><p class="text-xs text-texto-suave">Estoque (custo)</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.valor_estoque_custo | currency: 'BRL' }}</p></div>
         <div class="cartao p-4"><p class="text-xs text-texto-suave">Estoque (venda)</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.valor_estoque_venda | currency: 'BRL' }}</p></div>
-        <div class="cartao p-4"><p class="text-xs text-texto-suave">Faturamento bruto</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.faturamento_bruto | currency: 'BRL' }}</p></div>
-        <div class="cartao p-4"><p class="text-xs text-texto-suave">Margem</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.margem | currency: 'BRL' }}</p>
-          @if (p.resumo.margem_pct !== null) { <p class="text-xs text-texto-suave">{{ p.resumo.margem_pct | number: '1.0-1' }}%</p> }</div>
+        <div class="cartao p-4"><p class="text-xs text-texto-suave">Faturamento</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.faturamento | currency: 'BRL' }}</p>
+          @if (p.resumo.descontos > 0) { <p class="text-xs text-texto-suave">após {{ p.resumo.descontos | currency: 'BRL' }} de descontos</p> }</div>
+        <div class="cartao p-4"><p class="text-xs text-texto-suave">Lucro bruto</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.lucro_bruto | currency: 'BRL' }}</p>
+          <p class="text-xs text-texto-suave">
+            <abbr title="Margem: lucro ÷ faturamento">margem</abbr> {{ p.resumo.margem_pct === null ? '—' : (p.resumo.margem_pct | number: '1.0-1') + '%' }} ·
+            <abbr title="Markup: lucro ÷ custo">markup</abbr> {{ p.resumo.markup_pct === null ? '—' : (p.resumo.markup_pct | number: '1.0-1') + '%' }}
+          </p></div>
         <div class="cartao p-4"><p class="text-xs text-texto-suave">Abaixo do mínimo</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.abaixo_estoque_min }} <span class="text-xs font-normal text-texto-suave">de {{ p.resumo.total_produtos }}</span></p></div>
         <div class="cartao p-4"><p class="text-xs text-texto-suave">Sem venda no período</p><p class="mt-1 text-lg font-semibold">{{ p.resumo.produtos_sem_venda }}</p></div>
       </section>
       <div class="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
         <div class="cartao p-5"><app-ranking titulo="Mais vendidos" [itens]="rankingsProdutos().maisVendidos" /></div>
-        <div class="cartao p-5"><app-ranking titulo="Maior margem" [itens]="rankingsProdutos().maiorMargem" /></div>
-        <div class="cartao p-5"><app-ranking titulo="Menor margem" [itens]="rankingsProdutos().menorMargem" /></div>
+        <div class="cartao p-5"><app-ranking titulo="Maior lucro bruto" [itens]="rankingsProdutos().maiorLucro" /></div>
+        <div class="cartao p-5"><app-ranking titulo="Menor lucro bruto" [itens]="rankingsProdutos().menorLucro" /></div>
         <div class="cartao p-5"><app-ranking titulo="Parados (valor em estoque)" [itens]="rankingsProdutos().semVenda" /></div>
       </div>
-      <p class="mt-3 text-xs text-texto-suave">Margem pelo faturamento bruto (antes do desconto da venda) e pelo custo de quando cada item foi vendido.</p>
+      <p class="mt-3 text-xs text-texto-suave">Lucro bruto = faturamento (já sem o desconto da venda, repartido entre os itens) − custo de quando cada item foi vendido.
+        Nos rankings: lucro · margem (lucro ÷ venda) / markup (lucro ÷ custo). Despesas como aluguel e salários não entram.</p>
     }
   `,
 })
@@ -154,8 +172,8 @@ export class Relatorios {
     const p = this.produtos() as Record<string, unknown> | undefined;
     return {
       maisVendidos: ranking(p?.['mais_vendidos'], 'produto', 'vendido', (n) => `${n} un.`),
-      maiorMargem: ranking(p?.['maior_margem'], 'produto', 'margem', reais.format),
-      menorMargem: ranking(p?.['menor_margem'], 'produto', 'margem', reais.format),
+      maiorLucro: rankingLucro(p?.['maior_lucro']),
+      menorLucro: rankingLucro(p?.['menor_lucro']),
       semVenda: ranking(p?.['sem_venda'], 'produto', 'valor_parado', reais.format),
     };
   });

@@ -12,7 +12,7 @@ import { Paginacao, TAMANHO_PAGINA, paramsDaPagina } from '../../compartilhado/p
 import { API } from '../../core/api';
 import { mensagemDeErro } from '../../core/erros';
 import { Sessao } from '../../core/sessao';
-import { Produto, ProdutosApi, margem } from './produtos.api';
+import { Produto, ProdutosApi, margem, markup } from './produtos.api';
 
 @Component({
   selector: 'app-lista-produtos',
@@ -62,7 +62,8 @@ import { Produto, ProdutosApi, margem } from './produtos.api';
                 <th scope="col" class="px-4 py-3 text-right font-medium">Preço de venda</th>
                 @if (sessao.gestor()) {
                   <th scope="col" class="px-4 py-3 text-right font-medium">Custo</th>
-                  <th scope="col" class="px-4 py-3 text-right font-medium">Margem</th>
+                  <th scope="col" class="px-4 py-3 text-right font-medium"><abbr title="Margem: lucro ÷ preço de venda">Margem</abbr></th>
+                  <th scope="col" class="px-4 py-3 text-right font-medium"><abbr title="Markup: lucro ÷ custo">Markup</abbr></th>
                   <th scope="col" class="px-4 py-3"><span class="sr-only">Ações</span></th>
                 }
               </tr>
@@ -84,7 +85,8 @@ import { Produto, ProdutosApi, margem } from './produtos.api';
                   <td class="text-right md:px-4 md:py-3">{{ p.preco_venda | currency: 'BRL' }}</td>
                   @if (sessao.gestor()) {
                     <td class="hidden text-right text-texto-suave md:table-cell md:px-4 md:py-3">{{ p.preco_compra | currency: 'BRL' }}</td>
-                    <td class="hidden text-right md:table-cell md:px-4 md:py-3">{{ margemDe(p) ?? '—' }}{{ margemDe(p) !== null ? '%' : '' }}</td>
+                    <td class="hidden text-right md:table-cell md:px-4 md:py-3">{{ pct(margemDe(p)) }}</td>
+                    <td class="hidden text-right md:table-cell md:px-4 md:py-3">{{ pct(markupDe(p)) }}</td>
                     <td class="col-span-2 flex justify-end gap-1 md:table-cell md:px-4 md:py-3 md:text-right">
                       <button type="button" class="rounded-md p-2 text-texto-suave hover:bg-fundo hover:text-texto"
                               [attr.aria-label]="'Repor estoque de ' + p.nome" title="Repor estoque" (click)="abrirReposicao(p)">
@@ -185,6 +187,14 @@ export class ListaProdutos {
 
   protected margemDe(p: Produto): number | null {
     return margem(p);
+  }
+
+  protected markupDe(p: Produto): number | null {
+    return markup(p);
+  }
+
+  protected pct(valor: number | null): string {
+    return valor === null ? '—' : `${valor.toLocaleString('pt-BR')}%`;
   }
 
   /** Espera 300 ms sem digitar antes de buscar (não dispara uma consulta por tecla). */

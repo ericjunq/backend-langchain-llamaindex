@@ -9,7 +9,7 @@ import { Sessao } from '../../core/sessao';
 import { provedoresHttp, ticks, usuarioDeTeste } from '../../../testes/apoio';
 import { FormularioProduto } from './formulario-produto';
 import { ListaProdutos } from './lista-produtos';
-import { Produto, margem } from './produtos.api';
+import { Produto, margem, markup } from './produtos.api';
 
 registerLocaleData(localePt);
 const texto = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -53,6 +53,7 @@ describe('Produtos', () => {
       expect(texto(linhas[0])).toContain('R$ 25,00');
       expect(texto(linhas[0])).toContain('R$ 10,00');
       expect(texto(linhas[0])).toContain('60%');
+      expect(texto(linhas[0])).toContain('150%'); // markup
       expect(linhas[1].querySelector('.text-perigo')?.textContent).toContain('1 un.');
       expect(html.querySelector('[aria-label="Excluir Produto 1"]')).toBeTruthy();
       expect(html.textContent).toContain('Novo produto');
@@ -190,9 +191,11 @@ describe('Produtos', () => {
     });
   });
 
-  it('margem: sem custo (funcionário) não calcula', () => {
+  it('margem (÷ venda) e markup (÷ custo); sem custo (funcionário) não calcula', () => {
     expect(margem({ preco_compra: '10', preco_venda: '25' })).toBe(60);
+    expect(markup({ preco_compra: '10', preco_venda: '25' })).toBe(150);
     expect(margem({ preco_venda: '25' })).toBeNull();
+    expect(markup({ preco_venda: '25' })).toBeNull();
   });
 });
 

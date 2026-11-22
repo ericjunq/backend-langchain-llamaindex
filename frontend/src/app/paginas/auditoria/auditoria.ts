@@ -58,7 +58,9 @@ const ACOES: Record<string, string> = {
       <label for="f-periodo" class="sr-only">Período</label>
       <select id="f-periodo" class="campo w-44" [value]="periodo() ?? ''" (change)="filtrar({ periodo: $any($event.target).value || null })">
         <option value="">Todo o período</option>
+        <option value="semana">Esta semana</option>
         <option value="mes">Este mês</option>
+        <option value="trimestre">Este trimestre</option>
         <option value="semestre">Este semestre</option>
         <option value="ano">Este ano</option>
       </select>

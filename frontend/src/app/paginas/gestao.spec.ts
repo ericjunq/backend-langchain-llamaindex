@@ -55,14 +55,20 @@ describe('Relatórios, previsões e auditoria', () => {
       TestBed.tick();
       http.expectOne((r) => r.url === '/api/v1/relatorios/produtos').flush({
         resumo: { total_produtos: 4, abaixo_estoque_min: 2, sem_estoque: 1, valor_estoque_custo: 216, valor_estoque_venda: 400,
-                  unidades_vendidas: 5, faturamento_bruto: 162, custo_vendido: 90, margem: 72, margem_pct: 44.4, produtos_sem_venda: 2 },
-        mais_vendidos: [], maior_margem: [], menor_margem: [], sem_venda: [{ produto: 'Parado', estoque: 7, valor_parado: 56 }], reposicao: [],
+                  unidades_vendidas: 5, faturamento_bruto: 172, descontos: 10, faturamento: 162, custo_vendido: 90,
+                  lucro_bruto: 72, margem_pct: 44.44, markup_pct: 80, produtos_sem_venda: 2 },
+        mais_vendidos: [], maior_lucro: [{ produto: 'Café', lucro_bruto: 62, margem_pct: 60.78, markup_pct: 155 }], menor_lucro: [],
+        sem_venda: [{ produto: 'Parado', estoque: 7, valor_parado: 56 }], reposicao: [],
       });
       await fixture.whenStable();
       const html = fixture.nativeElement as HTMLElement;
       expect(html.querySelector('[role="tablist"]')).toBeNull();
       expect(texto(html.querySelector('[aria-label="Resumo de produtos"]'))).toContain('R$ 216,00');
       expect(html.textContent).toContain('Parado');
+      const resumo = texto(html.querySelector('[aria-label="Resumo de produtos"]'));
+      expect(resumo).toContain('após R$ 10,00 de descontos');
+      expect(resumo).toContain('margem 44,4% · markup 80%');
+      expect(texto(html)).toContain('R$ 62,00 · 60,8% / 155%'); // texto() normaliza o espaço do Intl
     });
 
     it('exporta o Excel com o nome que a API mandar', async () => {
