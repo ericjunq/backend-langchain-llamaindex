@@ -52,7 +52,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-21**: **novo ciclo: previsões com machine learning** (pedido do usuário). Plano aprovado em 5 etapas:
   - **P1** filtros de tempo (+ semana e trimestre; datas específicas já existem) e **lucro bruto, margem % e markup % por produto** (desconto da venda rateado entre os itens). ✅ 2026-11-21
   - **P2** ✅ 2026-11-21 motor de previsão: faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes; horizontes semana/mês/trimestre/semestre/ano; modelos concorrendo por backtest (método atual, Holt-Winters, gradient boosting global com feriados BR); erro médio exibido; cálculo de madrugada + botão "recalcular agora"; resultados guardados em tabela.
-  - **P3** relatório de previsões (tela + Excel). **P4** ferramentas do assistente para previsões. **P5** frontend (abas em Previsões, gráfico de linha com faixa provável em SVG próprio).
+  - **P3** ✅ relatório de previsões (JSON + Excel: Resumo, Curva, Produtos, Clientes, Modelos, Notas). **P4** ferramentas do assistente para previsões. **P5** frontend (abas em Previsões, gráfico de linha com faixa provável em SVG próprio).
 - **2026-11-21**: **P1 pronta**: períodos `semana` e `trimestre` (e "este mês" agora começa à meia-noite no fuso da empresa, não em UTC); relatório de produtos com faturamento líquido (desconto rateado), lucro bruto, margem % e markup % por produto e no resumo, e margem/markup pelos preços do cadastro (tabela do Excel, lista e formulário de produtos). 149 testes no backend, 86 no frontend.
 - **2026-11-21**: **P2 pronta** (backend): pasta `backend/previsao/` (séries, modelos, motor), `V004` (tabelas `previsoes` e `previsoes_execucoes`), agenda às 03:00 + recalcular em segundo plano, rotas de resumo/produtos/clientes/estado. 162 testes. Achado no caminho: o executor de migrações quebrava com `%` no SQL (corrigido).
 - **Próximos passos depois desse ciclo:** testar tudo no navegador com o usuário; teste ponta a ponta no navegador (Playwright); pendências de backend; preparação para produção.
@@ -73,7 +73,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 | Assistente | `POST /chat` (`{"mensagem", "historico": [{"papel": "usuario"/"assistente", "conteudo"}]}` → `{"resposta", "ferramentas_usadas", "acoes_pendentes"}`) · `POST /chat/acoes/{id}/confirmar` · `DELETE /chat/acoes/{id}` (cancelar) |
 | Painel | `GET /painel` (minhas vendas hoje/mês e últimas; gestor vê também faturamento × mesmo período do mês anterior, vendas por dia em 30 dias, estoque abaixo do mínimo e reposição) |
 | Auditoria (só dono) | `GET /auditoria?categoria=&acao=&entidade=&entidade_id=&usuario_id=&origem=&periodo=` |
-| Relatórios | `GET /relatorios/vendas` · `GET /relatorios/vendas/exportar` (só dono) · `GET /relatorios/produtos` · `GET /relatorios/produtos/exportar` (dono e admin) |
+| Relatórios | `GET /relatorios/vendas` · `GET /relatorios/vendas/exportar` (só dono) · `GET /relatorios/produtos` · `GET /relatorios/produtos/exportar` (dono e admin) · `GET /relatorios/previsoes?horizonte=` · `GET /relatorios/previsoes/exportar` (dono e admin; 404 se ainda não calculado) |
 
 Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|semestre|ano` **ou** `?data_inicial=&data_final=`.
 

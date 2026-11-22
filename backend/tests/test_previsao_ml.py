@@ -162,3 +162,24 @@ def test_segundos_ate_a_proxima_execucao():
     agora = datetime(2026, 11, 21, 2, 30, tzinfo=_fuso())
     assert motor.segundos_ate(3, agora) == 30 * 60
     assert motor.segundos_ate(3, agora.replace(hour=4)) == 22.5 * 3600  # 04:30 → 03:00 do dia seguinte
+
+
+def test_relatorio_de_previsoes_json_e_excel(client, loja, historico):
+    from io import BytesIO
+    assert client.get('/relatorios/previsoes', headers=loja.dono.headers).status_code == 404  # ainda não calculado
+    historico(loja)
+    motor.executar(loja.empresa['id'], 'manual')
+
+    r = client.get('/relatorios/previsoes?horizonte=trimestre', headers=loja.dono.headers).json()
+    assert r['rotulo'] == 'próximos 3 meses' and r['series']['faturamento']['valor'] > 0
+    assert r['produtos_mais_lucrativos'][0]['produto'] == loja.produto['nome']
+    assert r['modelos']['faturamento']['modelo'] in ('base', 'holt_winters', 'gradient_boosting')
+
+    x = client.get('/relatorios/previsoes/exportar?horizonte=trimestre', headers=loja.dono.headers)
+    assert x.status_code == 200 and 'relatorio_previsoes_trimestre_' in x.headers['content-disposition']
+    abas = pd.read_excel(BytesIO(x.content), sheet_name=None)
+    assert list(abas) == ['Resumo', 'Curva', 'Produtos', 'Clientes', 'Modelos', 'Notas']
+    assert 'Faturamento' in set(abas['Resumo']['Série']) and len(abas['Curva']) == 90
+    assert client.get('/relatorios/previsoes', headers=loja.func.headers).status_code == 403
+    eventos = client.get('/auditoria', headers=loja.dono.headers, params={'acao': 'relatorio.exportado'}).json()
+    assert eventos[0]['detalhes']['relatorio'] == 'previsoes_trimestre'

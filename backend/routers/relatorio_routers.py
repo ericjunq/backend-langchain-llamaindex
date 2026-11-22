@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import Optional
-from fastapi import APIRouter, Depends, Response
+from typing import Literal, Optional
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from security.dependencies import get_db
 from security.security import get_current_user
@@ -58,3 +58,22 @@ def exportar_relatorio_produtos(
     usuario: Usuarios = Depends(get_current_user),
 ):
     return _arquivo_xlsx(service.exportar_relatorio_produtos(db, usuario, intervalo), 'relatorio_produtos')
+
+# --- Previsões (dono e admin): o que já foi calculado pelo motor de ML ---
+Horizonte = Literal['semana', 'mes', 'trimestre', 'semestre', 'ano']
+
+@relatorio_router.get('/previsoes')
+def relatorio_previsoes(
+    horizonte: Horizonte = Query('mes'),
+    db: Session = Depends(get_db),
+    usuario: Usuarios = Depends(get_current_user),
+):
+    return service.relatorio_previsoes(db, usuario, horizonte)
+
+@relatorio_router.get('/previsoes/exportar')
+def exportar_relatorio_previsoes(
+    horizonte: Horizonte = Query('mes'),
+    db: Session = Depends(get_db),
+    usuario: Usuarios = Depends(get_current_user),
+):
+    return _arquivo_xlsx(service.exportar_relatorio_previsoes(db, usuario, horizonte), f'relatorio_previsoes_{horizonte}')
