@@ -1,0 +1,14 @@
+# Segredos e coisas locais nunca entram na imagem
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.log
+.vscode/
+.idea/

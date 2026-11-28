@@ -57,6 +57,7 @@ Stack: FastAPI, SQLAlchemy 2 (só consultas), **migrações SQL versionadas** (`
 - **2026-11-21**: **P2 pronta** (backend): pasta `backend/previsao/` (séries, modelos, motor), `V004` (tabelas `previsoes` e `previsoes_execucoes`), agenda às 03:00 + recalcular em segundo plano, rotas de resumo/produtos/clientes/estado. 162 testes. Achado no caminho: o executor de migrações quebrava com `%` no SQL (corrigido).
 - **2026-11-21**: **P5 pronta — ciclo de ML concluído.** Tela Previsões com abas **Visão geral** (cartões de faturamento, lucro bruto, vendas, ticket médio e clientes novos: valor, faixa provável, variação vs. os N dias anteriores, confiança, modelo e erro; gráfico de linha com a faixa), **Produtos** (unidades, faturamento e lucro estimados, margem, markup, quanto o estoque dura; paginado), **Clientes** (só contagens) e **Reposição** (a tela antiga). Seletor de horizonte, "Atualizadas em…", **Recalcular** (acompanha o estado a cada 3 s até concluir; 409/429 mostram a explicação da API) e **Exportar Excel**. 94 testes no frontend.
 - **2026-11-23**: **README.md** na raiz (pedido do usuário): instalação do zero (clone, banco, `.env`, backend, frontend, Ollama), uso tela a tela, cargos e permissões, testes, estrutura, variáveis, LGPD/segurança e problemas comuns. O `frontend/README.md` padrão do Angular virou um atalho para ele.
+- **2026-11-28**: **aplicação completa em Docker** (pedido do usuário): `docker-compose.yml` com `db` (Postgres 18, volume), `api` (python:3.13-slim, usuário sem root), `web` (Angular compilado + Nginx sem root, `/api` na mesma origem) e `ollama` (GPU NVIDIA, **reusa os modelos do computador**: monta só `~/.ollama/models`, não as chaves). Subir: `docker compose --env-file .env.docker up -d --build` → http://localhost:8080. Testado: tela, rotas do Angular, API pelo Nginx, migrações V001–V004, Ollama com a RTX 3050 por CUDA.
 - **Próximos passos depois desse ciclo:** testar tudo no navegador com o usuário; teste ponta a ponta no navegador (Playwright); pendências de backend; preparação para produção.
 
 ## 🗺️ Mapa de rotas (REST)
@@ -246,4 +247,9 @@ Em todas as listagens: `?limite=50&offset=0` e filtro de data `?periodo=mes|seme
   - Aba e horizonte na **URL** (dá para compartilhar o link; nada pessoal). A aba Reposição não usa horizonte (tem prazos próprios).
   - Recalcular: em vez de manter conexão aberta, a tela consulta `/previsoes/estado` (uma consulta leve) a cada 3 s só enquanto o status é "rodando"; ao concluir, as abas buscam de novo.
   - Clientes: só números agregados chegam à tela (LGPD: mínima exposição).
+- **2026-11-28**: Docker. Decisões:
+  - **Só o `web` publica porta, em `127.0.0.1`**; `db` e `ollama` numa rede `internal` (sem internet e sem porta). O Ollama fica mais protegido que no Windows. A API fica nas duas redes (pode precisar sair para SMTP no futuro).
+  - Segredos em `.env.docker` (fora do git, gerado com `secrets`); `.env.docker.example` documenta.
+  - **LGPD**: log de acesso desligado no Nginx e no uvicorn (guardariam IPs). `X-Forwarded-For` é **substituído** pelo Nginx (o cliente não forja) e a API confia nele (`--proxy-headers`): o limite de login por IP+email continua valendo atrás do proxy.
+  - **Desempenho**: arquivos com hash em cache "para sempre" + gzip; `index.html` sempre revalidado; 1 processo na API (agenda da madrugada já tem trava). Banco do Docker separado do Postgres do Windows (este não foi tocado).
 - **2026-11-18**: regra combinada: **um commit por alteração**, no formato `tipo: descrição` (feat, fix, refactor, test, docs, chore).

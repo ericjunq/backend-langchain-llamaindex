@@ -1,0 +1,79 @@
+# Aplicação completa em containers.
+#   Subir:   docker compose --env-file .env.docker up -d --build
+#   Abrir:   http://localhost:8080
+#   Parar:   docker compose --env-file .env.docker down        (os dados ficam no volume)
+#
+# Só o "web" publica porta, e apenas em 127.0.0.1 (ninguém da rede acessa).
+# Banco e Ollama ficam numa rede interna sem saída; a API não é publicada.
+name: gestao-comercial
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: gestao
+      POSTGRES_USER: gestao
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env.docker}
+    volumes:
+      - dados-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gestao -d gestao"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [interna]
+
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSAO:-0.40.16}
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      # Reusa só os modelos já baixados no computador (não monta as chaves do ~/.ollama).
+      - ${OLLAMA_MODELOS:?defina OLLAMA_MODELOS no .env.docker}:/root/.ollama/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks: [interna]
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://gestao:${POSTGRES_PASSWORD}@db:5432/gestao
+      SECRET_KEY: ${SECRET_KEY:?defina SECRET_KEY no .env.docker}
+      CORS_ORIGINS: '["http://localhost:${PORTA:-8080}"]'
+      FUSO_HORARIO: ${FUSO_HORARIO:-America/Sao_Paulo}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen3:8b}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-console}
+      PREVISOES_HORA: ${PREVISOES_HORA:-3}
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+    networks: [interna, externa]
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${PORTA:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [interna, externa]
+
+networks:
+  interna:
+    internal: true   # sem acesso à internet nem portas publicadas
+  externa: {}
+
+volumes:
+  dados-postgres:

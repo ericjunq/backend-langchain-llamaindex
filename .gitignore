@@ -1,0 +1,2 @@
+# Segredos do Docker (o backend/.env é ignorado em backend/.gitignore)
+.env.docker

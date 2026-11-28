@@ -11,15 +11,16 @@ Uma pessoa cria a conta, **cria a empresa** (vira dona) e **convida a equipe**. 
 1. [O que o sistema faz](#o-que-o-sistema-faz)
 2. [Tecnologias](#tecnologias)
 3. [Pré-requisitos](#pré-requisitos)
-4. [Instalação passo a passo](#instalação-passo-a-passo)
-5. [Assistente com IA (opcional)](#assistente-com-ia-opcional)
-6. [Como usar](#como-usar)
-7. [Cargos e permissões](#cargos-e-permissões)
-8. [Testes](#testes)
-9. [Estrutura do repositório](#estrutura-do-repositório)
-10. [Configuração (.env)](#configuração-env)
-11. [Privacidade (LGPD) e segurança](#privacidade-lgpd-e-segurança)
-12. [Problemas comuns](#problemas-comuns)
+4. [Rodando com Docker (jeito rápido)](#rodando-com-docker-jeito-rápido)
+5. [Instalação passo a passo (sem Docker)](#instalação-passo-a-passo-sem-docker)
+6. [Assistente com IA (opcional)](#assistente-com-ia-opcional)
+7. [Como usar](#como-usar)
+8. [Cargos e permissões](#cargos-e-permissões)
+9. [Testes](#testes)
+10. [Estrutura do repositório](#estrutura-do-repositório)
+11. [Configuração (.env)](#configuração-env)
+12. [Privacidade (LGPD) e segurança](#privacidade-lgpd-e-segurança)
+13. [Problemas comuns](#problemas-comuns)
 
 ---
 
@@ -76,7 +77,51 @@ psql --version
 
 ---
 
-## Instalação passo a passo
+## Rodando com Docker (jeito rápido)
+
+Sobe **tudo** (banco, API, tela e IA) com um comando, sem instalar Python, Node nem PostgreSQL. Precisa só do **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (no Windows, com WSL2) e do Git.
+
+```bash
+git clone https://github.com/ericjunq/backend-langchain-llamaindex.git
+cd backend-langchain-llamaindex
+
+# 1. configuração (senha do banco, chave secreta e pasta dos modelos da IA)
+cp .env.docker.example .env.docker        # Windows PowerShell: Copy-Item .env.docker.example .env.docker
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # rode duas vezes: POSTGRES_PASSWORD e SECRET_KEY
+# edite o .env.docker e cole os valores; ajuste OLLAMA_MODELOS para a sua pasta ~/.ollama/models
+
+# 2. modelo da IA (uma vez só; fica na pasta do seu computador e o container reaproveita)
+ollama pull qwen3:8b
+
+# 3. subir
+docker compose --env-file .env.docker up -d --build
+```
+
+Abra **http://localhost:8080**. A documentação da API fica em http://localhost:8080/docs.
+
+| Comando | Para quê |
+|---|---|
+| `docker compose --env-file .env.docker ps` | ver se está tudo de pé |
+| `docker compose --env-file .env.docker logs -f api` | acompanhar os logs da API |
+| `docker compose --env-file .env.docker down` | parar (os dados **continuam** no volume) |
+| `docker compose --env-file .env.docker up -d --build` | atualizar depois de um `git pull` |
+
+**Como os containers ficam:**
+
+| Serviço | O que é | Acesso |
+|---|---|---|
+| `web` | Nginx com o Angular compilado; repassa `/api` para a API | `127.0.0.1:8080` (só o seu computador) |
+| `api` | FastAPI; aplica as migrações ao subir | rede interna |
+| `db` | PostgreSQL 18; dados no volume `dados-postgres` | rede interna, sem internet |
+| `ollama` | IA local com GPU NVIDIA; usa os modelos da sua pasta | rede interna, sem internet |
+
+- O banco do Docker é **separado** de um PostgreSQL instalado no computador (começa vazio).
+- Sem placa NVIDIA, apague o bloco `deploy:` do serviço `ollama` no `docker-compose.yml` (a IA roda no processador, mais devagar). Sem a IA, só o assistente fica indisponível.
+- ⚠️ `docker compose down -v` **apaga o volume do banco** (todos os dados). Não use `-v` sem querer isso.
+
+---
+
+## Instalação passo a passo (sem Docker)
 
 ### 1. Baixar o projeto
 
