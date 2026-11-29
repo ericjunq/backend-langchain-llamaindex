@@ -9,6 +9,7 @@ Cada ferramenta:
   - LGPD: nunca entrega CPF, email ou telefone; clientes aparecem como "Nome S.".
 """
 import json
+import re
 from typing import Literal, Optional
 
 from fastapi import HTTPException
@@ -75,9 +76,58 @@ def resolver_produto(db: Session, usuario: Usuarios, referencia: str):
                         f'{", ".join(p.nome for p in candidatos)}. Pergunte ao usuário qual.')
 
 
+def _escolher_cliente(candidatos, igual) -> Optional[object]:
+    exatos = [c for c in candidatos if igual(c)]
+    if len(exatos) == 1:
+        return exatos[0]
+    if len(exatos) > 1:
+        raise HTTPException(status_code=409, detail='Mais de um cliente com esse contato: '
+                            f'{", ".join(nome_curto(c.nome) for c in exatos)}. Pergunte ao usuário qual.')
+    return None
+
+
 def resolver_cliente(db: Session, usuario: Usuarios, referencia: str):
+    """Cliente pelo NOME, CPF, email ou telefone (com ou sem máscara: 123.456.789-09, (11) 98765-4321).
+
+    LGPD: CPF/email/telefone só servem para achar o cliente; as mensagens de erro e o resumo
+    nunca repetem o valor (só o nome abreviado), e a ação pendente guarda apenas o cliente_id.
+    Contatos são comparados por IGUALDADE (nunca "parecido"): não dá para sondar a base.
+    """
+    from security.validations import validar_cpf, validar_telefone
     ref = (referencia or '').strip()
-    candidatos = cliente_service.listar_clientes(db, usuario, Paginacao(LIMITE, 0), filtro=FiltrarCliente(nome=ref))
+    if not ref:
+        raise HTTPException(status_code=400, detail='Informe o cliente')
+    paginacao = Paginacao(LIMITE, 0)
+
+    if '@' in ref:  # email
+        email = ref.lower()
+        candidatos = cliente_service.listar_clientes(db, usuario, paginacao, filtro=FiltrarCliente(email=email))
+        cliente = _escolher_cliente(candidatos, lambda c: (c.email or '').lower() == email)
+        if cliente is None:
+            raise HTTPException(status_code=404, detail='Nenhum cliente com esse email')
+        return cliente
+
+    digitos = re.sub(r'\D', '', ref)
+    so_numeros = digitos and not re.sub(r'[\d\s.\-()/+]', '', ref)
+    if so_numeros:  # CPF ou telefone
+        if len(digitos) in (12, 13) and digitos.startswith('55'):
+            digitos = digitos[2:]  # +55 do Brasil
+        tentativas = []
+        if len(digitos) == 11 and validar_cpf(digitos):
+            tentativas.append(('cpf', FiltrarCliente(cpf=digitos)))
+        if validar_telefone(digitos):
+            tentativas.append(('telefone', FiltrarCliente(telefone=digitos)))
+        if not tentativas:
+            raise HTTPException(status_code=400, detail='CPF ou telefone inválido')
+        for campo, filtro in tentativas:
+            candidatos = cliente_service.listar_clientes(db, usuario, paginacao, filtro=filtro)
+            cliente = _escolher_cliente(candidatos, lambda c: getattr(c, campo) == digitos)
+            if cliente is not None:
+                return cliente
+        raise HTTPException(status_code=404, detail='Nenhum cliente com esse ' + ' ou '.join(c for c, _ in tentativas).replace('cpf', 'CPF'))
+
+    # nome
+    candidatos = cliente_service.listar_clientes(db, usuario, paginacao, filtro=FiltrarCliente(nome=ref))
     exatos = [c for c in candidatos if c.nome.strip().lower() == ref.lower()]
     if len(exatos) == 1:
         return exatos[0]
@@ -86,7 +136,8 @@ def resolver_cliente(db: Session, usuario: Usuarios, referencia: str):
     if not candidatos:
         raise HTTPException(status_code=404, detail=f'Cliente "{ref}" não encontrado')
     raise HTTPException(status_code=409, detail=f'Mais de um cliente corresponde a "{ref}": '
-                        f'{", ".join(nome_curto(c.nome) for c in candidatos)}. Pergunte ao usuário qual.')
+                        f'{", ".join(nome_curto(c.nome) for c in candidatos)}. '
+                        'Pergunte ao usuário qual (ele pode informar o CPF, email ou telefone).')
 
 # --- Argumentos (o schema vira a descrição que o modelo recebe) ---
 
@@ -276,7 +327,8 @@ class ArgsItemVenda(BaseModel):
 class ArgsRegistrarVenda(BaseModel):
     itens: list[ArgsItemVenda] = Field(min_length=1)
     forma_pagamento: Literal['pix', 'cartao_credito', 'cartao_debito', 'boleto', 'dinheiro']
-    cliente: Optional[str] = Field(None, description='Nome do cliente, se o usuário informou; vazio = sem cliente')
+    cliente: Optional[str] = Field(None, description='Cliente, como o usuário informou: nome, CPF, email ou telefone '
+                                   '(copie exatamente, com pontos e traços). Vazio = sem cliente')
     desconto: float = Field(0, ge=0, description='Desconto em reais sobre o total')
 
 class ArgsReporEstoque(BaseModel):

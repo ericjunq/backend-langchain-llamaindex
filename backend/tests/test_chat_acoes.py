@@ -1,5 +1,8 @@
 """Ações de escrita pelo chat: o modelo só PREPARA; quem executa é o usuário, confirmando."""
+import os
 from datetime import datetime, timedelta, timezone
+
+import pytest
 from langchain_core.messages import AIMessage
 from main import limpar_dados_expirados
 from tests.fabrica import estoque, gerar_convite, nova_conta, vincular
@@ -195,3 +198,72 @@ def test_cancelar_pelo_chat_exige_motivo_e_respeita_regras(client, loja, outra_l
     m = modelo(chamar('cancelar_venda', venda_id=colega_vid, motivo='Invasão'), AIMessage('ok'))
     client.post('/chat', headers=outra_loja.dono.headers, json={'mensagem': 'cancela'})
     assert m.saidas_ferramentas() == [{'erro': 'Venda não encontrada'}]
+
+
+def test_venda_pelo_chat_acha_cliente_por_cpf_email_ou_telefone(client, loja, outra_loja, modelo, db):
+    """O cliente pode ser informado por CPF, email ou telefone, com ou sem máscara.
+    LGPD: o resumo e as respostas das ferramentas nunca repetem o contato; a ação guarda só o id."""
+    import json
+    from models.acao_pendente import AcaoPendente
+    from tests.fabrica import gerar_cpf, novo_cliente
+    cpf = gerar_cpf()
+    maria = novo_cliente(client, loja.func.headers, nome='Maria Souza', email='maria.souza-1@teste.com',
+                         cpf=cpf, telefone='11987654321')
+    cpf_mascara = f'{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}'
+
+    for ref in (cpf_mascara, cpf, 'MARIA.SOUZA-1@Teste.com ', '(11) 98765-4321', '+55 11 98765-4321', '11 98765 4321'):
+        corpo, m = _preparar_venda(client, loja.func, modelo, loja.produto['nome'], quantidade=1, cliente=ref)
+        [acao] = corpo['acoes_pendentes']
+        assert 'cliente Maria S.' in acao['resumo'], ref
+        texto = acao['resumo'] + json.dumps(m.saidas_ferramentas())
+        for segredo in (cpf, cpf_mascara, 'maria.souza', '98765'):
+            assert segredo not in texto.lower(), (ref, segredo)
+        dados = db.get(AcaoPendente, acao['id']).dados
+        assert dados['cliente_id'] == maria['id']
+        assert cpf not in json.dumps(dados) and 'maria.souza' not in json.dumps(dados)
+
+    # Não encontrado / inválido: erro sem repetir o valor, nenhuma ação criada.
+    outro_cpf = gerar_cpf()
+    novo_cliente(client, outra_loja.func.headers, cpf=outro_cpf)  # existe, mas em OUTRA empresa
+    casos = {outro_cpf: 'Nenhum cliente com esse CPF', 'ninguem@teste.com': 'Nenhum cliente com esse email',
+             '(11) 91111-0000': 'Nenhum cliente com esse telefone', '123.456': 'CPF ou telefone inválido'}
+    for ref, erro in casos.items():
+        corpo, m = _preparar_venda(client, loja.func, modelo, loja.produto['nome'], quantidade=1, cliente=ref)
+        assert corpo['acoes_pendentes'] == []
+        [saida] = m.saidas_ferramentas()
+        assert saida['erro'].startswith(erro), (ref, saida)
+        assert ref not in saida['erro']
+
+
+def test_telefone_compartilhado_pede_para_escolher(client, loja, modelo):
+    from tests.fabrica import novo_cliente
+    novo_cliente(client, loja.func.headers, nome='Ana Lima', telefone='11955554444')
+    novo_cliente(client, loja.func.headers, nome='Bruno Lima', telefone='11955554444')
+    corpo, m = _preparar_venda(client, loja.func, modelo, loja.produto['nome'], quantidade=1, cliente='(11) 95555-4444')
+    assert corpo['acoes_pendentes'] == []
+    erro = m.saidas_ferramentas()[0]['erro']
+    assert 'Ana L.' in erro and 'Bruno L.' in erro and '95555' not in erro
+
+
+@pytest.mark.skipif(os.environ.get('OLLAMA_TESTE') != '1', reason='defina OLLAMA_TESTE=1 para usar o Ollama real')
+def test_integracao_venda_com_cliente_por_cpf_e_telefone(client, loja):
+    """Com o qwen3 real: repassa o contato como o usuário digitou e não o repete na resposta."""
+    import time
+    from tests.fabrica import gerar_cpf, novo_cliente
+    cpf = gerar_cpf()
+    novo_cliente(client, loja.func.headers, nome='Maria Souza', cpf=cpf, telefone='11987654321')
+    cpf_mascara = f'{cpf[:3]}.{cpf[3:6]}.{cpf[6:9]}-{cpf[9:]}'
+    produto = loja.produto['nome']
+
+    for pedido in (f'Registra uma venda de 2 {produto} no pix para o cliente de CPF {cpf_mascara}',
+                   f'Vende 1 {produto} no dinheiro pro cliente com telefone (11) 98765-4321'):
+        inicio = time.perf_counter()
+        r = client.post('/chat', headers=loja.func.headers, json={'mensagem': pedido})
+        assert r.status_code == 200, r.text
+        corpo = r.json()
+        print(f'\n[{time.perf_counter() - inicio:.1f}s] {pedido}\n  ferramentas: {corpo["ferramentas_usadas"]}'
+              f'\n  resposta: {corpo["resposta"]}\n  ações: {[a["resumo"] for a in corpo["acoes_pendentes"]]}')
+        [acao] = corpo['acoes_pendentes']
+        assert 'cliente Maria S.' in acao['resumo']
+        for segredo in (cpf, cpf_mascara, '98765'):
+            assert segredo not in corpo['resposta']
