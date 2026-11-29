@@ -11,7 +11,7 @@ import { Icone } from '../compartilhado/icone';
   template: `
     <h1 class="text-2xl font-semibold tracking-tight">{{ titulo() }}</h1>
     <div class="cartao mt-6 flex flex-col items-center gap-3 px-6 py-14 text-center">
-      <span class="grid size-12 place-items-center rounded-full bg-marca-50 text-marca-600">
+      <span class="grid size-12 place-items-center rounded-full bg-marca-50 text-marca-600 dark:text-marca-300">
         <app-icone [icone]="iconeObra" [tamanho]="22" />
       </span>
       <p class="font-medium">Esta área está em construção</p>

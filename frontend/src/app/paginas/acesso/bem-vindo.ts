@@ -24,7 +24,7 @@ import { MolduraAcesso } from './moldura-acesso';
         <form [formGroup]="empresa" (ngSubmit)="criarEmpresa()" class="cartao space-y-4 p-6" novalidate
               aria-labelledby="titulo-empresa">
           <div class="flex items-center gap-2">
-            <app-icone [icone]="iconeEmpresa" class="text-marca-600" />
+            <app-icone [icone]="iconeEmpresa" class="text-marca-600 dark:text-marca-300" />
             <h2 id="titulo-empresa" class="font-semibold">Criar minha empresa</h2>
           </div>
           <p class="text-sm text-texto-suave">Você será o dono e poderá convidar sua equipe.</p>
@@ -60,7 +60,7 @@ import { MolduraAcesso } from './moldura-acesso';
         <form [formGroup]="convite" (ngSubmit)="aceitarConvite()" class="cartao space-y-4 p-6" novalidate
               aria-labelledby="titulo-convite">
           <div class="flex items-center gap-2">
-            <app-icone [icone]="iconeConvite" class="text-marca-600" />
+            <app-icone [icone]="iconeConvite" class="text-marca-600 dark:text-marca-300" />
             <h2 id="titulo-convite" class="font-semibold">Tenho um convite</h2>
           </div>
           <p class="text-sm text-texto-suave">Cole o código que o dono da empresa enviou para você. Ele vale por 24 horas.</p>

@@ -141,7 +141,7 @@ import { Produto, ProdutosApi, margem, markup } from './produtos.api';
       </p>
       <div class="mt-6 flex justify-end gap-2">
         <button type="button" class="botao-secundario" (click)="paraExcluir.set(null)">Cancelar</button>
-        <button type="button" class="botao bg-perigo text-white hover:bg-perigo/90" [disabled]="salvando()" (click)="confirmarExclusao()">Excluir</button>
+        <button type="button" class="botao-perigo" [disabled]="salvando()" (click)="confirmarExclusao()">Excluir</button>
       </div>
     </app-dialogo>
   `,

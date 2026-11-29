@@ -2,6 +2,11 @@
 @import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
+/* Tema escuro: o <html> recebe data-tema="escuro" (ver core/tema.ts e o script do index.html).
+   Os tokens abaixo são redefinidos; a variante dark: cobre os poucos casos em que um mesmo tom
+   serve de fundo (com texto branco) E de texto, que não dá para atender com um valor só (contraste AA). */
+@custom-variant dark (&:where([data-tema=escuro], [data-tema=escuro] *));
+
 /* Tokens do design. Trocar a identidade visual = mudar estes valores. */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
@@ -9,6 +14,7 @@
   --color-marca-50: oklch(0.97 0.02 265);
   --color-marca-100: oklch(0.93 0.04 265);
   --color-marca-200: oklch(0.87 0.07 265);
+  --color-marca-300: oklch(0.78 0.11 265);
   --color-marca-500: oklch(0.58 0.19 265);
   --color-marca-600: oklch(0.51 0.21 265);
   --color-marca-700: oklch(0.45 0.2 265);
@@ -25,6 +31,32 @@
   --color-perigo: oklch(0.58 0.22 25);
 
   --radius-cartao: 0.875rem;
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Contraste conferido (WCAG AA): texto 0.93 e texto-suave 0.72 sobre superfície 0.21;
+   marca-700/900 (texto) sobre marca-50 (fundo); botões continuam com marca-600 + texto branco. */
+:root[data-tema='escuro'] {
+  color-scheme: dark;
+  --color-fundo: oklch(0.17 0.012 265);
+  --color-superficie: oklch(0.215 0.015 265);
+  --color-borda: oklch(0.32 0.018 265);
+  --color-texto: oklch(0.94 0.008 265);
+  --color-texto-suave: oklch(0.74 0.018 265);
+
+  --color-marca-50: oklch(0.28 0.06 265);
+  --color-marca-100: oklch(0.33 0.08 265);
+  --color-marca-200: oklch(0.42 0.1 265);
+  --color-marca-500: oklch(0.68 0.16 265);
+  --color-marca-700: oklch(0.85 0.08 265);
+  --color-marca-900: oklch(0.93 0.04 265);
+
+  --color-sucesso: oklch(0.74 0.15 155);
+  --color-alerta: oklch(0.82 0.15 80);
+  --color-perigo: oklch(0.7 0.18 25);
 }
 
 @layer base {
@@ -60,11 +92,16 @@
 }
 
 @utility botao-primario {
-  @apply botao bg-marca-600 text-white hover:bg-marca-700;
+  @apply botao bg-marca-600 text-white hover:bg-marca-700 dark:hover:bg-marca-600 dark:hover:brightness-115;
 }
 
 @utility botao-secundario {
   @apply botao border border-borda bg-superficie text-texto hover:bg-fundo;
+}
+
+/* Ação destrutiva. No escuro vira "contorno" tingido: branco sobre vermelho claro não tem contraste AA. */
+@utility botao-perigo {
+  @apply botao bg-perigo text-white hover:bg-perigo/90 dark:border dark:border-perigo/50 dark:bg-perigo/15 dark:text-perigo dark:hover:bg-perigo/25;
 }
 
 @utility alerta-erro {
@@ -76,5 +113,5 @@
 }
 
 @utility link {
-  @apply font-medium text-marca-600 underline-offset-4 hover:underline;
+  @apply font-medium text-marca-600 underline-offset-4 hover:underline dark:text-marca-300;
 }

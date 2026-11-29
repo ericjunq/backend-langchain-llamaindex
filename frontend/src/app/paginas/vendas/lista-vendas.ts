@@ -144,7 +144,7 @@ import { FORMAS_PAGAMENTO, Venda, rotuloPagamento } from './vendas.modelo';
         <p class="mt-1 text-xs text-texto-suave">Entre 3 e 60 caracteres.</p>
         <div class="mt-6 flex justify-end gap-2">
           <button type="button" class="botao-secundario" (click)="cancelando.set(false)">Voltar</button>
-          <button type="submit" class="botao bg-perigo text-white hover:bg-perigo/90"
+          <button type="submit" class="botao-perigo"
                   [disabled]="salvando() || motivo().trim().length < 3">Cancelar venda</button>
         </div>
       </form>

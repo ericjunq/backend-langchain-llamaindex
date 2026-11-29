@@ -37,7 +37,7 @@ const SUGESTOES = ['O que eu preciso comprar?', 'Como foram as vendas este mês?
           } @else {
             <div class="max-w-[85%] space-y-2">
               <div class="flex gap-2">
-                <span class="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-marca-50 text-marca-600"><app-icone [icone]="i.robo" [tamanho]="16" /></span>
+                <span class="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-marca-50 text-marca-600 dark:text-marca-300"><app-icone [icone]="i.robo" [tamanho]="16" /></span>
                 <div class="rounded-2xl rounded-bl-sm px-4 py-2 text-sm whitespace-pre-wrap" [class]="m.erro ? 'alerta-erro' : 'bg-fundo'">{{ m.conteudo }}</div>
               </div>
               @if (m.ferramentas?.length) {

@@ -11,7 +11,7 @@ let sequencia = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #janela [attr.aria-labelledby]="idTitulo" (close)="fechar.emit()"
-            class="m-auto w-[calc(100%-2rem)] max-w-md rounded-cartao border border-borda bg-superficie p-0 text-texto shadow-xl backdrop:bg-texto/40">
+            class="m-auto w-[calc(100%-2rem)] max-w-md rounded-cartao border border-borda bg-superficie p-0 text-texto shadow-xl backdrop:bg-black/50">
       <div class="p-6">
         <h2 [id]="idTitulo" class="text-lg font-semibold">{{ titulo() }}</h2>
         <div class="mt-4">

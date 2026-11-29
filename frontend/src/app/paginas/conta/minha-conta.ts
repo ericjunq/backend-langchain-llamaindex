@@ -83,7 +83,7 @@ import { Sessao } from '../../core/sessao';
           @if (sessao.cargo() === 'dono') {
             <p class="mt-3 text-sm text-texto-suave">Como dono da empresa, você não pode anonimizar a conta enquanto a empresa existir.</p>
           } @else {
-            <button type="button" class="botao mt-4 bg-perigo text-white hover:bg-perigo/90" (click)="anonimizando.set(true)">Anonimizar minha conta</button>
+            <button type="button" class="botao-perigo mt-4" (click)="anonimizando.set(true)">Anonimizar minha conta</button>
           }
         </section>
       </div>
@@ -99,7 +99,7 @@ import { Sessao } from '../../core/sessao';
         @if (erroAnonimizar()) { <p class="alerta-erro mt-3" role="alert">{{ erroAnonimizar() }}</p> }
         <div class="mt-6 flex justify-end gap-2">
           <button type="button" class="botao-secundario" (click)="anonimizando.set(false)">Voltar</button>
-          <button type="submit" class="botao bg-perigo text-white hover:bg-perigo/90" [disabled]="salvando() || !senhaAnonimizar()">Anonimizar</button>
+          <button type="submit" class="botao-perigo" [disabled]="salvando() || !senhaAnonimizar()">Anonimizar</button>
         </div>
       </form>
     </app-dialogo>

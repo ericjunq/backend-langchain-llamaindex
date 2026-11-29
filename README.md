@@ -37,6 +37,7 @@ Uma pessoa cria a conta, **cria a empresa** (vira dona) e **convida a equipe**. 
 | **Previsões (ML)** | Faturamento, lucro bruto, nº de vendas, ticket médio, unidades por produto e crescimento de clientes para 7 dias, 30 dias, 3, 6 ou 12 meses, com **faixa provável** e **nível de confiança**. Sugestão de reposição por nível de necessidade. Exportação para Excel. |
 | **Assistente** | Chat em português com IA rodando **no seu computador** (Ollama). Responde sobre vendas, estoque e previsões; prepara vendas, reposições e cancelamentos que só acontecem depois que você confirma. |
 | **Auditoria** | Quem fez o quê e quando (inclusive pelo assistente). |
+| **Tema escuro** | Botão no topo alterna entre *do sistema* (padrão, segue o Windows/celular), *claro* e *escuro*. |
 | **Minha conta** | Editar dados, baixar todos os seus dados (JSON), sair de todos os aparelhos, anonimizar a conta. |
 
 > Valores de previsão são **estimativas**. "Lucro" é **lucro bruto** (vendas − custo das mercadorias); despesas como aluguel e salários não entram.

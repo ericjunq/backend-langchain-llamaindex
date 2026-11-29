@@ -8,10 +8,10 @@ import { RouterLink } from '@angular/router';
   template: `
     <div class="grid min-h-dvh place-items-center p-6 text-center">
       <div>
-        <p class="text-sm font-semibold text-marca-600">404</p>
+        <p class="text-sm font-semibold text-marca-600 dark:text-marca-300">404</p>
         <h1 class="mt-2 text-2xl font-semibold tracking-tight">Página não encontrada</h1>
         <p class="mt-2 text-texto-suave">O endereço pode ter mudado ou não existe.</p>
-        <a routerLink="/" class="mt-6 inline-block rounded-lg bg-marca-600 px-4 py-2 text-sm font-medium text-white hover:bg-marca-700">
+        <a routerLink="/" class="botao-primario mt-6">
           Voltar ao início
         </a>
       </div>

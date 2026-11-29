@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { CircleUser, LogOut, Menu, Store, X } from 'lucide';
+import { CircleUser, LogOut, Menu, Monitor, Moon, Store, Sun, X } from 'lucide';
 import { AvisosNaTela } from '../compartilhado/avisos';
 import { Icone } from '../compartilhado/icone';
 import { Sessao } from '../core/sessao';
+import { Tema } from '../core/tema';
 import { menuDoCargo } from './navegacao';
 
 @Component({
@@ -19,7 +20,7 @@ import { menuDoCargo } from './navegacao';
     </a>
 
     @if (menuAberto()) {
-      <button type="button" class="fixed inset-0 z-30 bg-texto/40 lg:hidden" aria-label="Fechar menu"
+      <button type="button" class="fixed inset-0 z-30 bg-black/50 lg:hidden" aria-label="Fechar menu"
               (click)="fecharMenu()"></button>
     }
 
@@ -69,6 +70,11 @@ import { menuDoCargo } from './navegacao';
             }
           </a>
           <button type="button" class="rounded-md p-2 text-texto-suave hover:bg-fundo hover:text-texto"
+                  [attr.aria-label]="'Tema: ' + temaAtual().rotulo + '. Clique para mudar'" [title]="'Tema: ' + temaAtual().rotulo"
+                  (click)="tema.alternar()">
+            <app-icone [icone]="temaAtual().icone" />
+          </button>
+          <button type="button" class="rounded-md p-2 text-texto-suave hover:bg-fundo hover:text-texto"
                   aria-label="Sair" title="Sair" (click)="sessao.sair()">
             <app-icone [icone]="iconeSair" />
           </button>
@@ -91,6 +97,12 @@ export class Shell {
   protected readonly iconeSair = LogOut;
   protected readonly rotuloCargo = { dono: 'Dono', admin: 'Admin', funcionario: 'Funcionário' } as const;
   protected readonly sessao = inject(Sessao);
+  protected readonly tema = inject(Tema);
+  protected readonly temaAtual = computed(() => ({
+    sistema: { rotulo: 'do sistema', icone: Monitor },
+    claro: { rotulo: 'claro', icone: Sun },
+    escuro: { rotulo: 'escuro', icone: Moon },
+  })[this.tema.preferencia()]);
 
   /** Menu lateral no celular (no desktop ele fica sempre visível). */
   protected readonly menuAberto = signal(false);

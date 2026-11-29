@@ -109,7 +109,7 @@ const ROTULO_CARGO: Record<Cargo, string> = { dono: 'Dono', admin: 'Admin', func
         A conta da pessoa continua existindo, e as vendas que ela registrou ficam no histórico.</p>
       <div class="mt-6 flex justify-end gap-2">
         <button type="button" class="botao-secundario" (click)="paraRemover.set(null)">Cancelar</button>
-        <button type="button" class="botao bg-perigo text-white hover:bg-perigo/90" [disabled]="salvando()" (click)="remover()">Remover</button>
+        <button type="button" class="botao-perigo" [disabled]="salvando()" (click)="remover()">Remover</button>
       </div>
     </app-dialogo>
 
