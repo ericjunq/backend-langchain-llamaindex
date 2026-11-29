@@ -1,5 +1,5 @@
 # API (FastAPI). As migrações SQL rodam sozinhas ao subir (MIGRACOES_AUTOMATICAS=true).
-FROM python:3.13-slim
+FROM python:3.13-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -14,6 +14,14 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
+# Testes: docker compose --env-file .env.docker run --rm testes  (o código é montado, com a pasta tests/)
+FROM base AS testes
+COPY requirements-dev.txt .
+RUN pip install -r requirements-dev.txt
+CMD ["python", "-m", "pytest", "-p", "no:cacheprovider"]
+
+# API (etapa final = padrão do build)
+FROM base AS api
 # Sem root dentro do container.
 RUN useradd --system --uid 10001 --no-create-home app
 USER app

@@ -1,0 +1,3 @@
+# Só para testes (não entra na imagem da API)
+-r requirements.txt
+pytest==8.4.2

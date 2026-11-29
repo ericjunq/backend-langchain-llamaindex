@@ -333,7 +333,13 @@ O assistente respeita as mesmas permissões de quem está conversando.
 
 ## Testes
 
-**Backend** (em `backend/`, com o ambiente virtual ativo):
+**Backend no Docker** (não precisa de Python nem de PostgreSQL instalados; o banco temporário `gestao_teste` é criado no container do banco e apagado no fim):
+
+```bash
+docker compose --env-file .env.docker run --rm testes
+```
+
+**Backend sem Docker** (em `backend/`, com o ambiente virtual ativo e `pip install -r requirements-dev.txt`):
 
 ```bash
 python -m pytest

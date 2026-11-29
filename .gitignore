@@ -1,2 +1,5 @@
 # Segredos do Docker (o backend/.env é ignorado em backend/.gitignore)
 .env.docker
+
+# Anotações pessoais do usuário
+Melhorias.txt
